@@ -1,6 +1,13 @@
 export type UserRole = 'student' | 'staff';
 
-export type ServiceSlug = 'canteen' | 'library' | 'academic-block' | 'admin-block';
+export type ServiceSlug =
+  | 'canteen'
+  | 'shakes-brother'
+  | 'nescafe'
+  | 'tapri'
+  | 'library'
+  | 'academic-block'
+  | 'admin-block';
 
 export type QueueMode = 'standard' | 'arrival_aware';
 

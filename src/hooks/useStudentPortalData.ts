@@ -12,6 +12,13 @@ import type {
   StudentTokenStatus,
 } from '../lib/types';
 
+function makeChannelSuffix(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().slice(0, 8);
+  }
+  return Math.random().toString(36).slice(2, 10);
+}
+
 export function useStudentPortalData(userId: string | undefined) {
   const [services, setServices] = useState<StudentServiceOverview[]>([]);
   const [tokens, setTokens] = useState<StudentTokenStatus[]>([]);
@@ -49,12 +56,14 @@ export function useStudentPortalData(userId: string | undefined) {
         } else if (!tokensRes.ok) {
           setError(mapRpcError(tokensRes.code, tokensRes.message));
         } else {
-          setServices(overviewRes.data ?? []);
-          setTokens(tokensRes.data ?? []);
+          setServices(Array.isArray(overviewRes.data) ? overviewRes.data : []);
+          setTokens(Array.isArray(tokensRes.data) ? tokensRes.data : []);
           setError(null);
         }
-      } catch {
-        setError('Unable to reach server. Check your connection.');
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'Unable to reach server. Check your connection.',
+        );
       } finally {
         inFlightRef.current = false;
         setLoading(false);
@@ -71,8 +80,9 @@ export function useStudentPortalData(userId: string | undefined) {
   useEffect(() => {
     if (!userId || !supabase) return;
 
+    const channelName = `student-portal-${userId}-${makeChannelSuffix()}`;
     const channel = supabase
-      .channel(`student-portal-${userId}`)
+      .channel(channelName)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'services' },

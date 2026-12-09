@@ -5,8 +5,16 @@ import { mapRpcError } from '../lib/errors';
 import { supabase } from '../lib/supabase';
 import type { ConnectionHealth, QueueToken, StaffServiceMetrics } from '../lib/types';
 
-export function useStaffQueueData(userId: string | undefined, selectedServiceId?: string) {
+function makeChannelSuffix(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().slice(0, 8);
+  }
+  return Math.random().toString(36).slice(2, 10);
+}
+
+export function useStaffQueueData(userId: string | undefined, selectedSlug?: string) {
   const [metricsList, setMetricsList] = useState<StaffServiceMetrics[]>([]);
+  const [activeMetric, setActiveMetric] = useState<StaffServiceMetrics | null>(null);
   const [queueTokens, setQueueTokens] = useState<QueueToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -37,12 +45,19 @@ export function useStaffQueueData(userId: string | undefined, selectedServiceId?
           setError(mapRpcError(metricsRes.code, metricsRes.message));
           return;
         }
-        const list = metricsRes.data ?? [];
+        const list = Array.isArray(metricsRes.data) ? metricsRes.data : [];
         setMetricsList(list);
 
-        const targetId = selectedServiceId ?? list[0]?.service.id;
-        if (targetId && list.some((m) => m.service.id === targetId)) {
-          const queueRes = await fetchStaffServiceQueue(targetId);
+        const targetMetric =
+          (selectedSlug ? list.find((m) => m.service.slug === selectedSlug) : undefined) ??
+          list.find((m) => m.service.status === 'open') ??
+          list[0] ??
+          null;
+
+        setActiveMetric(targetMetric);
+
+        if (targetMetric) {
+          const queueRes = await fetchStaffServiceQueue(targetMetric.service.id);
           if (!queueRes.ok) {
             setError(queueRes.message ?? 'Could not load queue tokens.');
             return;
@@ -52,15 +67,17 @@ export function useStaffQueueData(userId: string | undefined, selectedServiceId?
           setQueueTokens([]);
         }
         setError(null);
-      } catch {
-        setError('Unable to reach server. Check your connection.');
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'Unable to reach server. Check your connection.',
+        );
       } finally {
         inFlightRef.current = false;
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [selectedServiceId, userId],
+    [selectedSlug, userId],
   );
 
   useEffect(() => {
@@ -70,8 +87,9 @@ export function useStaffQueueData(userId: string | undefined, selectedServiceId?
   useEffect(() => {
     if (!userId || !supabase) return;
 
+    const channelName = `staff-portal-${userId}-${makeChannelSuffix()}`;
     const channel = supabase
-      .channel(`staff-portal-${userId}-${selectedServiceId ?? 'all'}`)
+      .channel(channelName)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'services' },
@@ -130,10 +148,11 @@ export function useStaffQueueData(userId: string | undefined, selectedServiceId?
       document.removeEventListener('visibilitychange', handleVisibleOrOnline);
       void supabase?.removeChannel(channel);
     };
-  }, [selectedServiceId, syncStaff, userId]);
+  }, [syncStaff, userId]);
 
   return {
     metricsList,
+    activeMetric,
     queueTokens,
     loading,
     refreshing,

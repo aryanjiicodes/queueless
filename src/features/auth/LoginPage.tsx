@@ -87,9 +87,11 @@ export function LoginPage() {
                     </span>
                   </span>
                   <div className="min-w-0">
-                    <p className="font-headline text-label-lg text-on-surface truncate">{meta.name}</p>
+                    <p className="font-headline text-label-lg text-on-surface truncate">
+                      {slug === 'canteen' ? 'Food' : meta.name}
+                    </p>
                     <p className="font-body text-label-sm text-on-surface-muted truncate">
-                      {slug === 'canteen' ? 'Arrival check-in' : 'Virtual queue'}
+                      {slug === 'canteen' ? '4 food outlets' : 'Virtual queue'}
                     </p>
                   </div>
                 </div>

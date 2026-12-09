@@ -6,12 +6,16 @@ import { BottomSheet } from '../../components/ui/BottomSheet';
 import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { ServiceCard } from '../../components/ui/ServiceCard';
 import { SkeletonCard } from '../../components/ui/SkeletonCard';
-import type { StatusVariant } from '../../components/ui/StatusPill';
+import { StatusPill, type StatusVariant } from '../../components/ui/StatusPill';
 import { TwoPartTicketCard } from '../../components/ui/TwoPartTicketCard';
 import { useAuth } from '../auth/AuthContext';
 import { useStudentPortalData } from '../../hooks/useStudentPortalData';
 import { joinQueueRpc } from '../../lib/api';
-import { SERVICE_META, SLICE_1_ENABLED_SLUGS } from '../../lib/constants';
+import {
+  CAMPUS_STANDARD_SLUGS,
+  FOOD_OUTLET_SLUGS,
+  getServiceMeta,
+} from '../../lib/constants';
 import { mapRpcError } from '../../lib/errors';
 import { formatEtaRange, formatServiceEtaPreview } from '../../lib/eta';
 import type { StudentServiceOverview } from '../../lib/types';
@@ -29,17 +33,28 @@ export function StudentHomePage() {
   const { services, activeTokens, primaryToken, loading, refreshing, error, connection, refresh } =
     useStudentPortalData(profile?.id);
 
+  const [foodSheetOpen, setFoodSheetOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<StudentServiceOverview | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>('');
+  const [orderReceiptRef, setOrderReceiptRef] = useState<string>('');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
 
   const activeBannerToken =
     activeTokens.length > 0 ? activeTokens[0] : primaryToken?.is_active ? primaryToken : null;
 
+  const foodOutlets = services.filter((s) => FOOD_OUTLET_SLUGS.includes(s.slug));
+  const standardServices = services.filter((s) => CAMPUS_STANDARD_SLUGS.includes(s.slug));
+
+  const activeFoodToken = activeTokens.find((t) => FOOD_OUTLET_SLUGS.includes(t.service.slug));
+  const openFoodOutlets = foodOutlets.filter((s) => s.status === 'open');
+  const totalFoodWaiting = foodOutlets.reduce((sum, s) => sum + s.waiting_count, 0);
+
   function openJoinSheet(service: StudentServiceOverview) {
+    setFoodSheetOpen(false);
     setSelectedService(service);
     setSelectedReason('');
+    setOrderReceiptRef('');
     setJoinError(null);
   }
 
@@ -51,6 +66,9 @@ export function StudentHomePage() {
       const res = await joinQueueRpc(
         selectedService.slug,
         selectedReason.trim() ? selectedReason.trim() : null,
+        selectedService.slug === 'canteen' && orderReceiptRef.trim()
+          ? orderReceiptRef.trim()
+          : null,
       );
       if (!res.ok) {
         setJoinError(mapRpcError(res.code, res.message));
@@ -106,7 +124,7 @@ export function StudentHomePage() {
               <>
                 <div className="flex items-center gap-gutter-xs text-accent">
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    {SERVICE_META[activeBannerToken.service.slug].icon}
+                    {getServiceMeta(activeBannerToken.service.slug).icon}
                   </span>
                   <span className="font-label text-label-sm">
                     {activeBannerToken.token.state === 'called' ? 'Your turn' : 'Active'}
@@ -155,12 +173,12 @@ export function StudentHomePage() {
         </section>
       ) : null}
 
-      {/* Campus Services 2x2 Utility Grid */}
+      {/* Campus Services 2x2 Utility Grid: Food + Library + Academic Block + Admin Block */}
       <section aria-label="Campus services" className="flex flex-col gap-gutter-md">
         <div className="flex items-center justify-between gap-gutter-sm">
           <h2 className="font-headline text-headline-md text-on-surface">Campus services</h2>
           <span className="px-gutter-sm py-gutter-xs rounded-xs bg-surface-container font-label text-label-sm text-on-surface-muted tabular-nums">
-            {services.length || 4} services
+            4 categories
           </span>
         </div>
 
@@ -173,61 +191,75 @@ export function StudentHomePage() {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-gutter-sm items-stretch">
-            {services.map((service) => {
-              const meta = SERVICE_META[service.slug];
-              const isSliceEnabled = SLICE_1_ENABLED_SLUGS.includes(service.slug);
+            {/* 1. Food Card (groups Canteen, Shakes Brother, Nescafé, Tapri) */}
+            <ServiceCard
+              name="Food"
+              subtitle={
+                activeFoodToken
+                  ? `${activeFoodToken.service.name} · ${activeFoodToken.token.token_code}`
+                  : openFoodOutlets.length > 0
+                    ? `${openFoodOutlets.length} ${openFoodOutlets.length === 1 ? 'outlet' : 'outlets'} open`
+                    : 'All outlets closed'
+              }
+              icon="restaurant"
+              statusVariant={openFoodOutlets.length > 0 ? 'open' : 'closed'}
+              statusLabel={openFoodOutlets.length > 0 ? 'Open' : 'Closed'}
+              highlighted={Boolean(activeFoodToken)}
+              muted={openFoodOutlets.length === 0}
+              metricPrimary={
+                openFoodOutlets.length > 0
+                  ? `${foodOutlets.length} ${foodOutlets.length === 1 ? 'outlet' : 'outlets'}`
+                  : 'Closed'
+              }
+              metricSecondary={`${totalFoodWaiting} total waiting`}
+              ctaLabel={activeFoodToken ? 'View token' : 'Select outlet'}
+              ctaVariant={activeFoodToken ? 'secondary' : 'primary'}
+              ctaDisabled={!activeFoodToken && openFoodOutlets.length === 0}
+              onAction={() => {
+                if (activeFoodToken && foodOutlets.length <= 1) {
+                  navigate('/student/token');
+                } else {
+                  setFoodSheetOpen(true);
+                }
+              }}
+            />
+
+            {/* 2–4. Standard Campus Services (Library, Academic Block, Admin Block) */}
+            {standardServices.map((service) => {
+              const meta = getServiceMeta(service.slug);
               const existingToken = activeTokens.find((t) => t.service.id === service.id);
               const isFull = service.reserved_count >= service.max_capacity;
 
-              let statusVariant: StatusVariant = 'unavailable';
-              let statusLabel: string | undefined = 'Slice 2+';
+              let statusVariant: StatusVariant = 'open';
+              let statusLabel = 'Open';
               let subtitle = meta.subtitle;
 
-              if (isSliceEnabled) {
-                if (service.status === 'paused') {
-                  statusVariant = 'paused';
-                  statusLabel = 'Paused';
-                  subtitle = service.status_reason ?? 'Temporarily paused';
-                } else if (service.status === 'closed') {
-                  statusVariant = 'closed';
-                  statusLabel = 'Closed';
-                  subtitle = service.status_reason ?? 'Queue closed';
-                } else if (isFull) {
-                  statusVariant = 'full';
-                  statusLabel = 'Full';
-                } else {
-                  statusVariant = 'open';
-                  statusLabel = 'Open';
-                }
-              } else {
-                subtitle =
-                  service.slug === 'canteen'
-                    ? 'Available in Slice 3'
-                    : 'Available in Slice 2';
+              if (service.status === 'paused') {
+                statusVariant = 'paused';
+                statusLabel = 'Paused';
+                subtitle = service.status_reason ?? 'Temporarily paused';
+              } else if (service.status === 'closed') {
+                statusVariant = 'closed';
+                statusLabel = 'Closed';
+                subtitle = service.status_reason ?? 'Queue closed';
+              } else if (isFull) {
+                statusVariant = 'full';
+                statusLabel = 'Full';
               }
 
               if (existingToken) {
                 subtitle = `In queue · ${existingToken.token.token_code}`;
               }
 
-              const etaText = isSliceEnabled
-                ? formatServiceEtaPreview(
-                    service.waiting_count,
-                    service.effective_service_seconds,
-                    Boolean(service.current_called_code),
-                    service.status,
-                  )
-                : 'Coming soon';
-
-              const waitingText = isSliceEnabled
-                ? `${service.waiting_count} waiting`
-                : 'Not yet enabled';
+              const etaText = formatServiceEtaPreview(
+                service.waiting_count,
+                service.effective_service_seconds,
+                Boolean(service.current_called_code),
+                service.status,
+              );
 
               const canJoin =
-                isSliceEnabled &&
-                service.status === 'open' &&
-                !isFull &&
-                connection !== 'offline';
+                service.status === 'open' && !isFull && connection !== 'offline';
 
               return (
                 <ServiceCard
@@ -238,21 +270,19 @@ export function StudentHomePage() {
                   statusVariant={statusVariant}
                   statusLabel={statusLabel}
                   highlighted={Boolean(existingToken)}
-                  muted={!isSliceEnabled || service.status !== 'open'}
+                  muted={service.status !== 'open'}
                   metricPrimary={etaText}
-                  metricSecondary={waitingText}
+                  metricSecondary={`${service.waiting_count} waiting`}
                   ctaLabel={
                     existingToken
                       ? 'View token'
-                      : !isSliceEnabled
-                        ? 'Unavailable'
-                        : service.status === 'paused'
-                          ? 'Queue paused'
-                          : service.status === 'closed'
-                            ? 'Queue closed'
-                            : isFull
-                              ? 'Queue full'
-                              : 'Join queue'
+                      : service.status === 'paused'
+                        ? 'Queue paused'
+                        : service.status === 'closed'
+                          ? 'Queue closed'
+                          : isFull
+                            ? 'Queue full'
+                            : 'Join queue'
                   }
                   ctaVariant={existingToken ? 'secondary' : 'primary'}
                   ctaDisabled={existingToken ? false : !canJoin}
@@ -270,6 +300,77 @@ export function StudentHomePage() {
         )}
       </section>
 
+      {/* Food Outlet Selector Bottom Sheet */}
+      <BottomSheet
+        open={foodSheetOpen}
+        onClose={() => setFoodSheetOpen(false)}
+        title="Food outlets"
+        subtitle="Each outlet runs an independent queue"
+        icon="restaurant"
+      >
+        <div className="flex flex-col gap-gutter-sm">
+          {foodOutlets.map((outlet) => {
+            const meta = getServiceMeta(outlet.slug);
+            const existing = activeTokens.find((t) => t.service.id === outlet.id);
+            const isFull = outlet.reserved_count >= outlet.max_capacity;
+            const canJoin =
+              outlet.status === 'open' && !isFull && connection !== 'offline';
+
+            return (
+              <div
+                key={outlet.id}
+                className="rounded-md bg-surface border border-border-subtle p-gutter-md flex items-center justify-between gap-gutter-sm"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-gutter-xs flex-wrap">
+                    <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                      {meta.icon}
+                    </span>
+                    <p className="font-headline text-title-md text-on-surface">{outlet.name}</p>
+                    <StatusPill
+                      variant={
+                        outlet.status === 'open'
+                          ? 'open'
+                          : outlet.status === 'paused'
+                            ? 'paused'
+                            : 'closed'
+                      }
+                      compact
+                    />
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-muted tabular-nums mt-0.5">
+                    {existing
+                      ? `Active token: ${existing.token.token_code}`
+                      : `${outlet.waiting_count} waiting · ${formatServiceEtaPreview(
+                          outlet.waiting_count,
+                          outlet.effective_service_seconds,
+                          Boolean(outlet.current_called_code),
+                          outlet.status,
+                        )}`}
+                  </p>
+                </div>
+
+                <ActionButton
+                  variant={existing ? 'secondary' : 'primary'}
+                  disabled={existing ? false : !canJoin}
+                  onClick={() => {
+                    if (existing) {
+                      setFoodSheetOpen(false);
+                      navigate('/student/token');
+                    } else if (canJoin) {
+                      openJoinSheet(outlet);
+                    }
+                  }}
+                  className="shrink-0 !px-gutter-md !text-label-md"
+                >
+                  {existing ? 'View' : outlet.status === 'open' ? 'Join' : 'Closed'}
+                </ActionButton>
+              </div>
+            );
+          })}
+        </div>
+      </BottomSheet>
+
       {/* Join Queue Bottom Sheet */}
       <BottomSheet
         open={Boolean(selectedService)}
@@ -278,9 +379,9 @@ export function StudentHomePage() {
         }}
         title={selectedService?.name ?? ''}
         subtitle={
-          selectedService ? SERVICE_META[selectedService.slug].subtitle : undefined
+          selectedService ? getServiceMeta(selectedService.slug).subtitle : undefined
         }
-        icon={selectedService ? SERVICE_META[selectedService.slug].icon : undefined}
+        icon={selectedService ? getServiceMeta(selectedService.slug).icon : undefined}
       >
         {selectedService ? (
           <div className="flex flex-col gap-gutter-lg">
@@ -323,6 +424,26 @@ export function StudentHomePage() {
                 ))}
               </select>
             </div>
+
+            {selectedService.slug === 'canteen' ? (
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Existing order receipt (optional, Canteen only)
+                </span>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={orderReceiptRef}
+                  onChange={(e) => setOrderReceiptRef(e.target.value)}
+                  placeholder="e.g. ORD-128"
+                  disabled={joining}
+                  className="min-h-[44px] w-full rounded bg-surface-card border border-border-subtle px-gutter-md font-mono text-token-mono text-on-surface focus:border-primary focus:ring-primary"
+                />
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Reference only; staff confirm actual handover at the counter.
+                </span>
+              </label>
+            ) : null}
 
             {joinError ? <ErrorAlert message={joinError} /> : null}
 

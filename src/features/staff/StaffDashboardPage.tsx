@@ -5,11 +5,10 @@ import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { InsetMetricBox } from '../../components/ui/InsetMetricBox';
 import { ServiceCard } from '../../components/ui/ServiceCard';
 import { SkeletonCard } from '../../components/ui/SkeletonCard';
-import type { StatusVariant } from '../../components/ui/StatusPill';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { useAuth } from '../auth/AuthContext';
 import { useStaffQueueData } from '../../hooks/useStaffQueueData';
-import { SERVICE_META, SLICE_1_ENABLED_SLUGS } from '../../lib/constants';
+import { getServiceMeta } from '../../lib/constants';
 import { formatMinutesText, formatServiceEtaPreview } from '../../lib/eta';
 
 export function StaffDashboardPage() {
@@ -125,16 +124,9 @@ export function StaffDashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
             {metricsList.map((item) => {
               const s = item.service;
-              const meta = SERVICE_META[s.slug];
-              const isSliceEnabled = SLICE_1_ENABLED_SLUGS.includes(s.slug);
-
-              let statusVariant: StatusVariant = 'unavailable';
-              let statusLabel: string | undefined = s.slug === 'canteen' ? 'Slice 3' : 'Slice 2';
-              if (isSliceEnabled) {
-                statusVariant =
-                  s.status === 'open' ? 'open' : s.status === 'paused' ? 'paused' : 'closed';
-                statusLabel = undefined;
-              }
+              const meta = getServiceMeta(s.slug);
+              const statusVariant =
+                s.status === 'open' ? 'open' : s.status === 'paused' ? 'paused' : 'closed';
 
               const eta = formatServiceEtaPreview(
                 item.waiting_count,
@@ -147,19 +139,13 @@ export function StaffDashboardPage() {
                 <ServiceCard
                   key={s.id}
                   name={s.name}
-                  subtitle={
-                    isSliceEnabled
-                      ? `${item.waiting_count} waiting · Called: ${item.current_called_code ?? 'None'}`
-                      : `Unlocks in ${s.slug === 'canteen' ? 'Slice 3' : 'Slice 2'}`
-                  }
+                  subtitle={`${item.waiting_count} waiting · Called: ${item.current_called_code ?? 'None'}`}
                   icon={meta.icon}
                   statusVariant={statusVariant}
-                  statusLabel={statusLabel}
-                  muted={!isSliceEnabled || s.status !== 'open'}
+                  muted={s.status !== 'open'}
                   metricPrimary={eta}
                   metricSecondary={`Completed today: ${item.completed_today} · Currently missed: ${item.currently_missed_count}`}
-                  ctaLabel={isSliceEnabled ? 'Manage queue' : 'Unavailable in Slice 1'}
-                  ctaDisabled={!isSliceEnabled}
+                  ctaLabel="Manage queue"
                   onAction={() => navigate(`/staff/queue/${s.slug}`)}
                 />
               );

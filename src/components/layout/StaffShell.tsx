@@ -58,7 +58,7 @@ export function StaffShell({ profile, connection, onSignOut, children }: StaffSh
               <span>Overview</span>
             </NavLink>
             <NavLink
-              to="/staff/queue/library"
+              to="/staff/queue"
               className={({ isActive }) =>
                 `min-h-[44px] px-gutter-md rounded-md text-label-lg flex items-center gap-gutter-sm ${
                   isActive
@@ -72,21 +72,6 @@ export function StaffShell({ profile, connection, onSignOut, children }: StaffSh
               </span>
               <span>Live Queues</span>
             </NavLink>
-            <span
-              aria-disabled="true"
-              title="Canteen QR unlocks in Slice 3"
-              className="min-h-[44px] px-gutter-md rounded-md text-on-surface-muted/60 font-label text-label-lg flex items-center justify-between gap-gutter-sm cursor-not-allowed"
-            >
-              <span className="flex items-center gap-gutter-sm">
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                  qr_code_2
-                </span>
-                <span>Canteen QR</span>
-              </span>
-              <span className="px-gutter-xs py-0.5 rounded-xs bg-surface-container text-label-sm">
-                Slice 3
-              </span>
-            </span>
           </nav>
         </div>
 
@@ -130,7 +115,7 @@ export function StaffShell({ profile, connection, onSignOut, children }: StaffSh
           </div>
         </div>
 
-        <nav aria-label="Staff navigation" className="grid grid-cols-3 gap-gutter-xs">
+        <nav aria-label="Staff navigation" className="grid grid-cols-2 gap-gutter-xs">
           <NavLink
             to="/staff"
             end
@@ -148,7 +133,7 @@ export function StaffShell({ profile, connection, onSignOut, children }: StaffSh
             <span>Overview</span>
           </NavLink>
           <NavLink
-            to="/staff/queue/library"
+            to="/staff/queue"
             className={({ isActive }) =>
               `min-h-[44px] rounded-sm text-label-sm flex items-center justify-center gap-1 ${
                 isActive
@@ -162,15 +147,6 @@ export function StaffShell({ profile, connection, onSignOut, children }: StaffSh
             </span>
             <span>Live Queues</span>
           </NavLink>
-          <span
-            aria-disabled="true"
-            className="min-h-[44px] rounded-sm text-on-surface-muted/60 font-label text-label-sm flex items-center justify-center gap-1 cursor-not-allowed"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              qr_code_2
-            </span>
-            <span>QR (Slice 3)</span>
-          </span>
         </nav>
       </header>
 

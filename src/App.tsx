@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
@@ -25,44 +26,46 @@ function RootRedirect() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <Routes>
-        <Route path="/" element={<RootRedirect />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/student"
-          element={
-            <ProtectedRoute requiredRole="student">
-              <StudentHomePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/student/token"
-          element={
-            <ProtectedRoute requiredRole="student">
-              <MyTokenPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/staff"
-          element={
-            <ProtectedRoute requiredRole="staff">
-              <StaffDashboardPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/staff/queue/:serviceSlug?"
-          element={
-            <ProtectedRoute requiredRole="staff">
-              <QueueManagerPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/student"
+            element={
+              <ProtectedRoute requiredRole="student">
+                <StudentHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/token"
+            element={
+              <ProtectedRoute requiredRole="student">
+                <MyTokenPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff"
+            element={
+              <ProtectedRoute requiredRole="staff">
+                <StaffDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/queue/:serviceSlug?"
+            element={
+              <ProtectedRoute requiredRole="staff">
+                <QueueManagerPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

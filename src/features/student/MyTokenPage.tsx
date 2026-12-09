@@ -12,7 +12,7 @@ import { TwoPartTicketCard } from '../../components/ui/TwoPartTicketCard';
 import { useAuth } from '../auth/AuthContext';
 import { useStudentPortalData } from '../../hooks/useStudentPortalData';
 import { cancelMyTokenRpc } from '../../lib/api';
-import { SERVICE_META } from '../../lib/constants';
+import { getServiceMeta } from '../../lib/constants';
 import { mapRpcError } from '../../lib/errors';
 import { formatEtaBasisNote, formatEtaRange } from '../../lib/eta';
 
@@ -190,6 +190,21 @@ export function MyTokenPage() {
                       Proceed to {current.service.name} Counter 1 and show this ticket to staff.
                     </p>
                   </div>
+                  {current.token.order_receipt_ref ? (
+                    <div className="p-gutter-md rounded-md bg-surface-card border border-primary/20 flex items-center justify-between">
+                      <div>
+                        <p className="font-label text-label-sm text-on-surface-muted">
+                          Existing order receipt
+                        </p>
+                        <p className="font-mono text-headline-lg text-on-surface tabular-nums">
+                          {current.token.order_receipt_ref}
+                        </p>
+                      </div>
+                      <span className="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">
+                        receipt_long
+                      </span>
+                    </div>
+                  ) : null}
                   {current.token.reason ? (
                     <p className="font-body text-body-sm text-on-accent">
                       Reason: {current.token.reason}
@@ -209,7 +224,7 @@ export function MyTokenPage() {
                   <div className="flex items-center justify-between gap-gutter-sm">
                     <div className="flex items-center gap-gutter-xs text-accent">
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        {SERVICE_META[current.service.slug].icon}
+                        {getServiceMeta(current.service.slug).icon}
                       </span>
                       <span className="font-headline text-title-md text-on-primary">
                         {current.service.name}
