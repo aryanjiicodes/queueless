@@ -28,7 +28,12 @@ import {
 import { CAMPUS_TIMEZONE } from '../../lib/constants';
 import { mapRpcError } from '../../lib/errors';
 import { formatElapsedSince } from '../../lib/eta';
-import type { QueueToken } from '../../lib/types';
+import { formatInr } from '../../lib/foodMenus';
+import type { FoodOrder, QueueToken } from '../../lib/types';
+
+function formatOrderSummary(order: FoodOrder): string {
+  return order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
+}
 
 function getCampusTodayIso(): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -49,6 +54,7 @@ export function QueueManagerPage() {
     metricsList,
     activeMetric,
     queueTokens,
+    ordersByTokenId,
     loading,
     refreshing,
     error,
@@ -81,6 +87,7 @@ export function QueueManagerPage() {
 
   const service = activeMetric?.service ?? null;
   const calledToken = queueTokens.find((t) => t.state === 'called') ?? null;
+  const calledOrder = calledToken ? ordersByTokenId[calledToken.id] ?? null : null;
   const waitingTokens = queueTokens.filter((t) => t.state === 'waiting');
   const missedTokens = queueTokens.filter((t) => t.state === 'missed');
   const campusToday = activeMetric?.campus_today ?? getCampusTodayIso();
@@ -389,6 +396,27 @@ export function QueueManagerPage() {
                       </span>
                     </div>
 
+                    {calledOrder ? (
+                      <div className="p-gutter-md rounded-sm bg-surface-card border border-border-subtle flex flex-col gap-gutter-xs">
+                        <div className="flex items-center justify-between gap-gutter-sm">
+                          <span className="font-mono text-token-mono text-on-surface tabular-nums">
+                            {calledOrder.order_ref}
+                          </span>
+                          <span className="px-gutter-xs py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">
+                            DEMO ORDER · Unpaid ({formatInr(calledOrder.total_amount_inr)})
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-gutter-md gap-y-0.5">
+                          {calledOrder.items.map((item, idx) => (
+                            <span key={`${item.name}-${idx}`} className="font-body text-body-sm text-on-surface">
+                              {item.quantity}× {item.name} ({formatInr(item.line_total_inr)})
+                              {item.is_custom ? ' [Custom]' : ''}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm">
                       <ActionButton
                         variant="primary"
@@ -536,6 +564,7 @@ export function QueueManagerPage() {
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
                       {waitingTokens.map((t, index) => {
+                        const order = ordersByTokenId[t.id] ?? null;
                         const isFresh =
                           !isArrivalAware ||
                           (Boolean(t.checked_in_at) &&
@@ -575,8 +604,29 @@ export function QueueManagerPage() {
                               {formatElapsedSince(t.created_at)}
                             </td>
                             <td className="px-gutter-lg py-gutter-md font-body text-body-sm text-on-surface-muted">
-                              {t.reason ?? 'General / No specific reason'}
-                              {t.order_receipt_ref ? ` · ${t.order_receipt_ref}` : ''}
+                              {order ? (
+                                <div className="flex flex-col gap-0.5">
+                                  <div className="flex items-center gap-gutter-xs flex-wrap">
+                                    <span className="font-headline text-body-sm text-on-surface">
+                                      {formatOrderSummary(order)}
+                                    </span>
+                                    <span className="font-mono text-label-sm text-primary tabular-nums">
+                                      {formatInr(order.total_amount_inr)}
+                                    </span>
+                                    <span className="px-gutter-xs py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">
+                                      Demo · Unpaid
+                                    </span>
+                                  </div>
+                                  <span className="font-mono text-label-sm text-on-surface-muted">
+                                    {order.order_ref}
+                                  </span>
+                                </div>
+                              ) : (
+                                <>
+                                  {t.reason ?? 'General / No specific reason'}
+                                  {t.order_receipt_ref ? ` · ${t.order_receipt_ref}` : ''}
+                                </>
+                              )}
                             </td>
                             <td className="px-gutter-lg py-gutter-md text-right">
                               <div className="inline-flex items-center gap-gutter-xs">
@@ -612,6 +662,7 @@ export function QueueManagerPage() {
                 {/* Mobile Cards (renders every waiting record) */}
                 <div className="flex flex-col gap-gutter-sm md:hidden">
                   {waitingTokens.map((t, index) => {
+                    const order = ordersByTokenId[t.id] ?? null;
                     const isFresh =
                       !isArrivalAware ||
                       (Boolean(t.checked_in_at) &&
@@ -649,10 +700,26 @@ export function QueueManagerPage() {
                           </span>
                         </div>
 
-                        <p className="font-body text-body-sm text-on-surface-muted">
-                          {t.reason ?? 'General / No specific reason'}
-                          {t.order_receipt_ref ? ` · Receipt ${t.order_receipt_ref}` : ''}
-                        </p>
+                        {order ? (
+                          <div className="rounded-sm bg-surface border border-border-subtle p-gutter-sm flex flex-col gap-0.5">
+                            <div className="flex items-center justify-between gap-gutter-xs">
+                              <span className="font-mono text-label-sm text-primary tabular-nums">
+                                {formatInr(order.total_amount_inr)}
+                              </span>
+                              <span className="px-gutter-xs py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">
+                                Demo · Unpaid
+                              </span>
+                            </div>
+                            <p className="font-body text-body-sm text-on-surface">
+                              {formatOrderSummary(order)}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="font-body text-body-sm text-on-surface-muted">
+                            {t.reason ?? 'General / No specific reason'}
+                            {t.order_receipt_ref ? ` · Receipt ${t.order_receipt_ref}` : ''}
+                          </p>
+                        )}
 
                         <div className="flex items-center gap-gutter-xs">
                           {isArrivalAware && !isFresh ? (

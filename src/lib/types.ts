@@ -120,8 +120,38 @@ export interface StudentServiceOverview {
   sample_count: number;
 }
 
+export interface FoodOrderItemSnapshot {
+  name: string;
+  quantity: number;
+  unit_price_inr: number;
+  line_total_inr: number;
+  is_custom: boolean;
+}
+
+export interface FoodOrder {
+  id: string;
+  token_id: string;
+  service_id: string;
+  student_id: string;
+  order_ref: string;
+  items: FoodOrderItemSnapshot[];
+  total_amount_inr: number;
+  payment_status: 'demo_unpaid';
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface FoodOrderInputItem {
+  menu_item_id?: string;
+  name: string;
+  quantity: number;
+  unit_price_inr: number;
+  is_custom: boolean;
+}
+
 export interface StudentTokenStatus {
   token: QueueToken;
+  food_order?: FoodOrder | null;
   is_active: boolean;
   is_prior_day: boolean;
   service: {

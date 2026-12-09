@@ -1,5 +1,7 @@
 import { supabase } from './supabase';
 import type {
+  FoodOrder,
+  FoodOrderInputItem,
   QueueToken,
   RpcResponse,
   ServiceConfig,
@@ -52,6 +54,18 @@ export function joinQueueRpc(
   });
 }
 
+export function submitFoodOrderAndJoinRpc(
+  serviceSlug: ServiceSlug,
+  items: FoodOrderInputItem[],
+  reason?: string | null,
+) {
+  return callRpc<{ token: QueueToken; order: FoodOrder }>('submit_food_order_and_join', {
+    p_service_slug: serviceSlug,
+    p_items: items,
+    p_reason: reason ?? null,
+  });
+}
+
 export function cancelMyTokenRpc(tokenId: string) {
   return callRpc<{ token: QueueToken }>('cancel_my_token', {
     p_token_id: tokenId,
@@ -67,10 +81,11 @@ export function fetchStaffMetrics(serviceId?: string) {
 export async function fetchStaffServiceQueue(serviceId: string): Promise<{
   ok: boolean;
   tokens: QueueToken[];
+  ordersByTokenId: Record<string, FoodOrder>;
   message?: string;
 }> {
   if (!supabase) {
-    return { ok: false, tokens: [], message: 'Supabase not configured.' };
+    return { ok: false, tokens: [], ordersByTokenId: {}, message: 'Supabase not configured.' };
   }
 
   const { data, error } = await supabase
@@ -82,10 +97,25 @@ export async function fetchStaffServiceQueue(serviceId: string): Promise<{
     .order('sequence_no', { ascending: true });
 
   if (error) {
-    return { ok: false, tokens: [], message: error.message };
+    return { ok: false, tokens: [], ordersByTokenId: {}, message: error.message };
   }
 
-  return { ok: true, tokens: (data ?? []) as QueueToken[] };
+  const tokens = (data ?? []) as QueueToken[];
+  const ordersByTokenId: Record<string, FoodOrder> = {};
+
+  if (tokens.length > 0) {
+    const tokenIds = tokens.map((t) => t.id);
+    const { data: orderRows } = await supabase
+      .from('food_orders')
+      .select('*')
+      .in('token_id', tokenIds);
+
+    for (const row of (orderRows ?? []) as FoodOrder[]) {
+      ordersByTokenId[row.token_id] = row;
+    }
+  }
+
+  return { ok: true, tokens, ordersByTokenId };
 }
 
 export function callNextTokenRpc(serviceId: string) {

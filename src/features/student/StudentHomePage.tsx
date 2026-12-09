@@ -18,7 +18,9 @@ import {
 } from '../../lib/constants';
 import { mapRpcError } from '../../lib/errors';
 import { formatEtaRange, formatServiceEtaPreview } from '../../lib/eta';
+import { isFoodOutletSlug } from '../../lib/foodMenus';
 import type { StudentServiceOverview } from '../../lib/types';
+import { FoodOrderModal } from './FoodOrderModal';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -34,6 +36,7 @@ export function StudentHomePage() {
     useStudentPortalData(profile?.id);
 
   const [foodSheetOpen, setFoodSheetOpen] = useState(false);
+  const [selectedFoodOutlet, setSelectedFoodOutlet] = useState<StudentServiceOverview | null>(null);
   const [selectedService, setSelectedService] = useState<StudentServiceOverview | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [orderReceiptRef, setOrderReceiptRef] = useState<string>('');
@@ -52,6 +55,10 @@ export function StudentHomePage() {
 
   function openJoinSheet(service: StudentServiceOverview) {
     setFoodSheetOpen(false);
+    if (isFoodOutletSlug(service.slug)) {
+      setSelectedFoodOutlet(service);
+      return;
+    }
     setSelectedService(service);
     setSelectedReason('');
     setOrderReceiptRef('');
@@ -475,6 +482,18 @@ export function StudentHomePage() {
           </div>
         ) : null}
       </BottomSheet>
+      {/* Food Ordering & Demo QR Checkout */}
+      <FoodOrderModal
+        key={selectedFoodOutlet?.id ?? 'none'}
+        outlet={selectedFoodOutlet}
+        offline={connection === 'offline'}
+        onClose={() => setSelectedFoodOutlet(null)}
+        onSuccess={async () => {
+          setSelectedFoodOutlet(null);
+          await refresh();
+          navigate('/student/token');
+        }}
+      />
     </StudentShell>
   );
 }

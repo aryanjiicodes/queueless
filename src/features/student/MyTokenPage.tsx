@@ -15,6 +15,42 @@ import { cancelMyTokenRpc } from '../../lib/api';
 import { getServiceMeta } from '../../lib/constants';
 import { mapRpcError } from '../../lib/errors';
 import { formatEtaBasisNote, formatEtaRange } from '../../lib/eta';
+import { formatInr } from '../../lib/foodMenus';
+import type { FoodOrder } from '../../lib/types';
+
+function FoodOrderTicketPanel({ order }: { order: FoodOrder }) {
+  return (
+    <div className="p-gutter-md rounded-sm bg-surface-card border border-border-subtle flex flex-col gap-gutter-xs">
+      <div className="flex items-center justify-between gap-gutter-xs pb-gutter-xs border-b border-border-subtle">
+        <span className="font-mono text-label-sm text-on-surface-muted tabular-nums">
+          {order.order_ref}
+        </span>
+        <span className="px-gutter-xs py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">
+          Demo · Unpaid (No payment)
+        </span>
+      </div>
+      <div className="flex flex-col gap-0.5">
+        {order.items.map((item, idx) => (
+          <div key={`${item.name}-${idx}`} className="flex items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-sm text-on-surface">
+              {item.quantity}× {item.name}
+              {item.is_custom ? ' (Custom demo)' : ''}
+            </span>
+            <span className="font-mono text-body-sm text-on-surface tabular-nums">
+              {formatInr(item.line_total_inr)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="pt-gutter-xs border-t border-border-subtle flex items-center justify-between">
+        <span className="font-headline text-label-md text-on-surface">Demo order total</span>
+        <span className="font-metric text-title-md text-primary tabular-nums">
+          {formatInr(order.total_amount_inr)}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export function MyTokenPage() {
   const { profile, signOut } = useAuth();
@@ -190,7 +226,9 @@ export function MyTokenPage() {
                       Proceed to {current.service.name} Counter 1 and show this ticket to staff.
                     </p>
                   </div>
-                  {current.token.order_receipt_ref ? (
+                  {current.food_order ? (
+                    <FoodOrderTicketPanel order={current.food_order} />
+                  ) : current.token.order_receipt_ref ? (
                     <div className="p-gutter-md rounded-md bg-surface-card border border-primary/20 flex items-center justify-between">
                       <div>
                         <p className="font-label text-label-sm text-on-surface-muted">
@@ -205,7 +243,7 @@ export function MyTokenPage() {
                       </span>
                     </div>
                   ) : null}
-                  {current.token.reason ? (
+                  {current.token.reason && !current.food_order ? (
                     <p className="font-body text-body-sm text-on-accent">
                       Reason: {current.token.reason}
                     </p>
@@ -296,7 +334,9 @@ export function MyTokenPage() {
                     </span>
                   </div>
 
-                  {current.token.reason ? (
+                  {current.food_order ? (
+                    <FoodOrderTicketPanel order={current.food_order} />
+                  ) : current.token.reason ? (
                     <div className="p-gutter-sm rounded-sm bg-surface-card border border-border-subtle">
                       <p className="font-label text-label-sm text-on-surface-muted">Reason</p>
                       <p className="font-body text-body-sm text-on-surface">

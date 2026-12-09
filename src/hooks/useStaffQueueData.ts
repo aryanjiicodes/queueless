@@ -3,7 +3,7 @@ import { fetchStaffMetrics, fetchStaffServiceQueue } from '../lib/api';
 import { BOUNDED_POLL_INTERVAL_MS } from '../lib/constants';
 import { mapRpcError } from '../lib/errors';
 import { supabase } from '../lib/supabase';
-import type { ConnectionHealth, QueueToken, StaffServiceMetrics } from '../lib/types';
+import type { ConnectionHealth, FoodOrder, QueueToken, StaffServiceMetrics } from '../lib/types';
 
 function makeChannelSuffix(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -16,6 +16,7 @@ export function useStaffQueueData(userId: string | undefined, selectedSlug?: str
   const [metricsList, setMetricsList] = useState<StaffServiceMetrics[]>([]);
   const [activeMetric, setActiveMetric] = useState<StaffServiceMetrics | null>(null);
   const [queueTokens, setQueueTokens] = useState<QueueToken[]>([]);
+  const [ordersByTokenId, setOrdersByTokenId] = useState<Record<string, FoodOrder>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,8 +64,10 @@ export function useStaffQueueData(userId: string | undefined, selectedSlug?: str
             return;
           }
           setQueueTokens(queueRes.tokens);
+          setOrdersByTokenId(queueRes.ordersByTokenId);
         } else {
           setQueueTokens([]);
+          setOrdersByTokenId({});
         }
         setError(null);
       } catch (err) {
@@ -154,6 +157,7 @@ export function useStaffQueueData(userId: string | undefined, selectedSlug?: str
     metricsList,
     activeMetric,
     queueTokens,
+    ordersByTokenId,
     loading,
     refreshing,
     error,
