@@ -1,0 +1,105 @@
+import { supabase } from './supabase';
+import type {
+  QueueToken,
+  RpcResponse,
+  ServiceSlug,
+  StaffServiceMetrics,
+  StudentServiceOverview,
+  StudentTokenStatus,
+} from './types';
+
+async function callRpc<T>(fnName: string, params?: Record<string, unknown>): Promise<RpcResponse<T>> {
+  if (!supabase) {
+    return {
+      ok: false,
+      code: 'UNAUTHORIZED',
+      message: 'Supabase environment variables are not configured.',
+    };
+  }
+
+  const { data, error } = await supabase.rpc(fnName, params ?? {});
+  if (error) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: error.message || 'Database request failed.',
+    };
+  }
+
+  return data as RpcResponse<T>;
+}
+
+export function fetchStudentOverview() {
+  return callRpc<StudentServiceOverview[]>('get_student_queue_overview');
+}
+
+export function fetchMyTokenStatus(tokenId?: string) {
+  return callRpc<StudentTokenStatus[]>('get_my_token_status', {
+    p_token_id: tokenId ?? null,
+  });
+}
+
+export function joinQueueRpc(serviceSlug: ServiceSlug, reason?: string | null) {
+  return callRpc<{ token: QueueToken; active_other_services: string[] }>('join_queue', {
+    p_service_slug: serviceSlug,
+    p_reason: reason ?? null,
+    p_order_receipt_ref: null,
+  });
+}
+
+export function cancelMyTokenRpc(tokenId: string) {
+  return callRpc<{ token: QueueToken }>('cancel_my_token', {
+    p_token_id: tokenId,
+  });
+}
+
+export function fetchStaffMetrics(serviceId?: string) {
+  return callRpc<StaffServiceMetrics[]>('get_staff_service_metrics', {
+    p_service_id: serviceId ?? null,
+  });
+}
+
+export async function fetchStaffServiceQueue(serviceId: string): Promise<{
+  ok: boolean;
+  tokens: QueueToken[];
+  message?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, tokens: [], message: 'Supabase not configured.' };
+  }
+
+  const { data, error } = await supabase
+    .from('queue_tokens')
+    .select('*')
+    .eq('service_id', serviceId)
+    .in('state', ['waiting', 'called', 'missed'])
+    .order('service_date', { ascending: true })
+    .order('sequence_no', { ascending: true });
+
+  if (error) {
+    return { ok: false, tokens: [], message: error.message };
+  }
+
+  return { ok: true, tokens: (data ?? []) as QueueToken[] };
+}
+
+export function callNextTokenRpc(serviceId: string) {
+  return callRpc<{ token: QueueToken }>('call_next_token', {
+    p_service_id: serviceId,
+  });
+}
+
+export function completeTokenRpc(tokenId: string) {
+  return callRpc<{ token: QueueToken; already_completed: boolean }>('complete_token', {
+    p_token_id: tokenId,
+  });
+}
+
+export function completeAndCallNextRpc(tokenId: string) {
+  return callRpc<{ completed_token: QueueToken; next_token: QueueToken | null }>(
+    'complete_and_call_next',
+    {
+      p_token_id: tokenId,
+    },
+  );
+}

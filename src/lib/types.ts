@@ -10,6 +10,8 @@ export type TokenState = 'waiting' | 'called' | 'completed' | 'cancelled' | 'mis
 
 export type CheckinMethod = 'qr_poster' | 'staff_manual' | 'walk_in';
 
+export type ConnectionHealth = 'live' | 'reconnecting' | 'polling' | 'offline';
+
 export type ApiErrorCode =
   | 'OK'
   | 'UNAUTHORIZED'
@@ -58,6 +60,8 @@ export interface ServiceConfig {
   missed_recovery_seconds: number;
   alert_ahead_threshold: number;
   alert_minutes_threshold: number;
+  queue_version: number;
+  updated_at: string;
 }
 
 export interface QueueToken {
@@ -86,4 +90,66 @@ export interface QueueToken {
   is_demo: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface StudentServiceOverview {
+  id: string;
+  slug: ServiceSlug;
+  name: string;
+  code_prefix: string;
+  queue_mode: QueueMode;
+  status: ServiceStatus;
+  status_reason: string | null;
+  drain_mode: boolean;
+  max_capacity: number;
+  reasons: string[];
+  queue_version: number;
+  waiting_count: number;
+  reserved_count: number;
+  eligible_waiting_count: number;
+  on_the_way_count: number;
+  current_called_code: string | null;
+  effective_service_seconds: number;
+  sample_count: number;
+}
+
+export interface StudentTokenStatus {
+  token: QueueToken;
+  is_active: boolean;
+  is_prior_day: boolean;
+  service: {
+    id: string;
+    slug: ServiceSlug;
+    name: string;
+    queue_mode: QueueMode;
+    status: ServiceStatus;
+    status_reason: string | null;
+    drain_mode: boolean;
+    alert_ahead_threshold: number;
+    alert_minutes_threshold: number;
+  };
+  current_called_code: string | null;
+  has_active_call: boolean;
+  people_ahead: number;
+  eligible_ahead: number;
+  on_the_way_ahead: number;
+  is_checkin_fresh: boolean;
+  can_recover_missed: boolean;
+  effective_service_seconds: number;
+  sample_count: number;
+}
+
+export interface StaffServiceMetrics {
+  service: ServiceConfig;
+  campus_today: string;
+  waiting_count: number;
+  on_site_count: number;
+  on_the_way_count: number;
+  current_called_code: string | null;
+  completed_today: number;
+  missed_events_today: number;
+  currently_missed_count: number;
+  median_student_wait_seconds: number | null;
+  effective_service_seconds: number;
+  service_duration_samples: number;
 }

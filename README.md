@@ -21,7 +21,7 @@ Queueless provides a mobile-first Student Portal (`Login`, `Student Home`, `My T
    ```bash
    npm install
    ```
-2. Copy `.env.example` to `.env.local` and supply your Supabase project URL and public anon key (never commit `.env.local` or `service_role` keys):
+2. Copy `.env.example` to `.env.local` and supply your Supabase project URL and publishable key (never commit `.env.local` or `service_role` keys):
    ```bash
    cp .env.example .env.local
    ```

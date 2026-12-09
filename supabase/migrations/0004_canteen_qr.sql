@@ -37,7 +37,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_active_canteen_qr() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_active_canteen_qr() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_active_canteen_qr() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.generate_or_replace_canteen_qr(p_service_id uuid)
@@ -82,7 +82,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.generate_or_replace_canteen_qr(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.generate_or_replace_canteen_qr(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.generate_or_replace_canteen_qr(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.disable_canteen_qr(p_service_id uuid)
@@ -118,11 +118,11 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.disable_canteen_qr(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.disable_canteen_qr(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.disable_canteen_qr(uuid) TO authenticated;
 
 -- Student checks in using printed Canteen QR link (?checkin=<poster_token>)
--- Works during drain_mode; never extends an already-fresh check-in; supports 1x missed recovery.
+-- Works during paused and drain_mode; rejects closed without drain; enforces capacity on recovery; never extends already-fresh check-in.
 CREATE OR REPLACE FUNCTION public.verify_canteen_checkin(
   p_token_id uuid,
   p_poster_token text
@@ -138,12 +138,12 @@ DECLARE
   v_poster public.canteen_qr_posters;
   v_token public.queue_tokens;
   v_recovered boolean := false;
+  v_reserved_other int;
 BEGIN
   IF v_uid IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'code', 'UNAUTHORIZED', 'message', 'Authentication required.');
   END IF;
 
-  -- Consistent lock order: services first, then queue_tokens
   SELECT * INTO v_service FROM public.services WHERE slug = 'canteen' FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'Canteen service not found.');
@@ -180,6 +180,10 @@ BEGIN
   IF v_token.state = 'missed' THEN
     IF v_token.reentry_count >= 1 OR v_token.recovery_expires_at IS NULL OR pg_catalog.now() > v_token.recovery_expires_at THEN
       RETURN jsonb_build_object('ok', false, 'code', 'RECOVERY_EXPIRED', 'message', 'Missed-turn recovery window has expired.');
+    END IF;
+    v_reserved_other := public._reserved_capacity_count(v_service.id, v_token.id);
+    IF v_reserved_other >= v_service.max_capacity THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_FULL', 'message', 'Queue capacity is currently full.');
     END IF;
     v_recovered := true;
   ELSIF v_token.state <> 'waiting' THEN
@@ -219,6 +223,8 @@ BEGIN
     jsonb_build_object('method', 'qr_poster', 'poster_id', v_poster.id)
   );
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object(
     'ok', true,
     'code', 'OK',
@@ -227,10 +233,11 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.verify_canteen_checkin(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.verify_canteen_checkin(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_canteen_checkin(uuid, text) TO authenticated;
 
 -- Staff-assisted arrival check-in fallback
+-- Works during paused and drain_mode; rejects closed without drain; enforces capacity on recovery.
 CREATE OR REPLACE FUNCTION public.staff_mark_checked_in(p_token_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -243,6 +250,7 @@ DECLARE
   v_staff public.profiles;
   v_token public.queue_tokens;
   v_recovered boolean := false;
+  v_reserved_other int;
 BEGIN
   SELECT service_id INTO v_service_id FROM public.queue_tokens WHERE id = p_token_id;
   IF NOT FOUND THEN
@@ -256,11 +264,19 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Arrival check-in applies only to Canteen.');
   END IF;
 
+  IF v_service.status = 'closed' AND v_service.drain_mode = false THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_CLOSED', 'message', 'Canteen queue is closed without drain mode.');
+  END IF;
+
   SELECT * INTO v_token FROM public.queue_tokens WHERE id = p_token_id FOR UPDATE;
 
   IF v_token.state = 'missed' THEN
     IF v_token.reentry_count >= 1 OR v_token.recovery_expires_at IS NULL OR pg_catalog.now() > v_token.recovery_expires_at THEN
       RETURN jsonb_build_object('ok', false, 'code', 'RECOVERY_EXPIRED', 'message', 'Missed-turn recovery window has expired.');
+    END IF;
+    v_reserved_other := public._reserved_capacity_count(v_service.id, v_token.id);
+    IF v_reserved_other >= v_service.max_capacity THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_FULL', 'message', 'Queue capacity is currently full.');
     END IF;
     v_recovered := true;
   ELSIF v_token.state <> 'waiting' THEN
@@ -298,6 +314,8 @@ BEGIN
     jsonb_build_object('method', 'staff_manual')
   );
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object(
     'ok', true,
     'code', 'OK',
@@ -309,5 +327,5 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.staff_mark_checked_in(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.staff_mark_checked_in(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.staff_mark_checked_in(uuid) TO authenticated;

@@ -30,6 +30,7 @@ CREATE TABLE public.services (
   missed_recovery_seconds int NOT NULL DEFAULT 120 CHECK (missed_recovery_seconds BETWEEN 30 AND 900),
   alert_ahead_threshold int NOT NULL DEFAULT 3 CHECK (alert_ahead_threshold BETWEEN 1 AND 20),
   alert_minutes_threshold int NOT NULL DEFAULT 5 CHECK (alert_minutes_threshold BETWEEN 1 AND 60),
+  queue_version bigint NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT pg_catalog.now()
 );
 

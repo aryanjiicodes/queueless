@@ -12,7 +12,7 @@ AS $$
   SELECT (pg_catalog.now() AT TIME ZONE 'Asia/Kolkata')::date;
 $$;
 
-REVOKE ALL ON FUNCTION public._campus_today() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._campus_today() FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public._assert_staff_service(p_service_id uuid)
 RETURNS public.profiles
@@ -45,7 +45,47 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public._assert_staff_service(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._assert_staff_service(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Helper: count reserved capacity (waiting + called + actively recoverable missed tokens)
+CREATE OR REPLACE FUNCTION public._reserved_capacity_count(p_service_id uuid, p_exclude_token_id uuid DEFAULT NULL)
+RETURNS int
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT COUNT(*)::int
+  FROM public.queue_tokens t
+  WHERE t.service_id = p_service_id
+    AND (p_exclude_token_id IS NULL OR t.id <> p_exclude_token_id)
+    AND (
+      t.state IN ('waiting', 'called')
+      OR (
+        t.state = 'missed'
+        AND t.reentry_count = 0
+        AND t.recovery_expires_at IS NOT NULL
+        AND t.recovery_expires_at > pg_catalog.now()
+      )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public._reserved_capacity_count(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- Helper: bump queue_version on services so Realtime notifies students when aggregate counts change
+CREATE OR REPLACE FUNCTION public._bump_service_version(p_service_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  UPDATE public.services
+  SET queue_version = queue_version + 1,
+      updated_at = pg_catalog.now()
+  WHERE id = p_service_id;
+$$;
+
+REVOKE ALL ON FUNCTION public._bump_service_version(uuid) FROM PUBLIC, anon, authenticated;
 
 -- Helper: median actual service duration (completed_at - called_at) once >= 5 samples exist
 CREATE OR REPLACE FUNCTION public._effective_service_seconds(p_service_id uuid, p_default_seconds int)
@@ -67,17 +107,17 @@ AS $$
   ),
   agg AS (
     SELECT
-      pg_catalog.count(*)::int AS cnt,
-      pg_catalog.percentile_cont(0.5) WITHIN GROUP (ORDER BY service_duration_seconds)::int AS med
+      COUNT(*)::int AS cnt,
+      PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY service_duration_seconds)::int AS med
     FROM recent_samples
   )
   SELECT
-    CASE WHEN agg.cnt >= 5 AND agg.med IS NOT NULL THEN pg_catalog.greatest(agg.med, 30) ELSE p_default_seconds END,
+    CASE WHEN agg.cnt >= 5 AND agg.med IS NOT NULL THEN GREATEST(agg.med, 30) ELSE p_default_seconds END,
     agg.cnt
   FROM agg;
 $$;
 
-REVOKE ALL ON FUNCTION public._effective_service_seconds(uuid, int) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._effective_service_seconds(uuid, int) FROM PUBLIC, anon, authenticated;
 
 -- Aggregate service overview for students (zero private student data exposed)
 CREATE OR REPLACE FUNCTION public.get_student_queue_overview()
@@ -107,12 +147,14 @@ BEGIN
       'drain_mode', s.drain_mode,
       'max_capacity', s.max_capacity,
       'reasons', s.reasons,
+      'queue_version', s.queue_version,
       'waiting_count', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
+        SELECT COUNT(*)::int FROM public.queue_tokens t
         WHERE t.service_id = s.id AND t.state = 'waiting'
       ),
+      'reserved_count', public._reserved_capacity_count(s.id, NULL),
       'eligible_waiting_count', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
+        SELECT COUNT(*)::int FROM public.queue_tokens t
         WHERE t.service_id = s.id AND t.state = 'waiting'
           AND (
             s.queue_mode = 'standard'
@@ -120,7 +162,7 @@ BEGIN
           )
       ),
       'on_the_way_count', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
+        SELECT COUNT(*)::int FROM public.queue_tokens t
         WHERE t.service_id = s.id AND t.state = 'waiting'
           AND s.queue_mode = 'arrival_aware'
           AND (t.checked_in_at IS NULL OR t.checkin_expires_at <= pg_catalog.now())
@@ -149,7 +191,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_student_queue_overview() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_student_queue_overview() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_queue_overview() TO authenticated;
 
 -- Authorized student token-status RPC returning live position, eligibility, and ETA inputs
@@ -162,6 +204,7 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
+  v_today date := public._campus_today();
   v_result jsonb;
 BEGIN
   IF v_uid IS NULL THEN
@@ -171,6 +214,16 @@ BEGIN
   SELECT pg_catalog.jsonb_agg(
     jsonb_build_object(
       'token', to_jsonb(t),
+      'is_active', (
+        t.state IN ('waiting', 'called')
+        OR (
+          t.state = 'missed'
+          AND t.reentry_count = 0
+          AND t.recovery_expires_at IS NOT NULL
+          AND t.recovery_expires_at > pg_catalog.now()
+        )
+      ),
+      'is_prior_day', (t.service_date < v_today),
       'service', jsonb_build_object(
         'id', s.id,
         'slug', s.slug,
@@ -194,22 +247,21 @@ BEGIN
       'people_ahead', CASE
         WHEN t.state <> 'waiting' THEN 0
         WHEN s.queue_mode = 'standard' THEN (
-          SELECT pg_catalog.count(*)::int FROM public.queue_tokens w
+          SELECT COUNT(*)::int FROM public.queue_tokens w
           WHERE w.service_id = s.id AND w.state = 'waiting'
             AND (w.service_date, w.sequence_no) < (t.service_date, t.sequence_no)
         )
         ELSE (
-          SELECT pg_catalog.count(*)::int FROM public.queue_tokens w
+          SELECT COUNT(*)::int FROM public.queue_tokens w
           WHERE w.service_id = s.id AND w.state = 'waiting'
             AND w.checked_in_at IS NOT NULL AND w.checkin_expires_at > pg_catalog.now()
             AND (w.service_date, w.sequence_no) < (t.service_date, t.sequence_no)
         )
       END,
       'eligible_ahead', CASE
-        WHEN s.queue_mode = 'standard' THEN 0
-        WHEN t.state <> 'waiting' THEN 0
+        WHEN s.queue_mode = 'standard' OR t.state <> 'waiting' THEN 0
         ELSE (
-          SELECT pg_catalog.count(*)::int FROM public.queue_tokens w
+          SELECT COUNT(*)::int FROM public.queue_tokens w
           WHERE w.service_id = s.id AND w.state = 'waiting'
             AND w.checked_in_at IS NOT NULL AND w.checkin_expires_at > pg_catalog.now()
             AND (
@@ -221,7 +273,7 @@ BEGIN
       'on_the_way_ahead', CASE
         WHEN s.queue_mode = 'standard' OR t.state <> 'waiting' THEN 0
         ELSE (
-          SELECT pg_catalog.count(*)::int FROM public.queue_tokens w
+          SELECT COUNT(*)::int FROM public.queue_tokens w
           WHERE w.service_id = s.id AND w.state = 'waiting'
             AND (w.checked_in_at IS NULL OR w.checkin_expires_at <= pg_catalog.now())
             AND (w.service_date, w.sequence_no) < (t.service_date, t.sequence_no)
@@ -241,8 +293,12 @@ BEGIN
       'sample_count', eff.sample_count
     )
     ORDER BY
-      CASE WHEN t.state IN ('called', 'waiting', 'missed') THEN 0 ELSE 1 END,
-      t.created_at DESC
+      CASE
+        WHEN t.state IN ('called', 'waiting') THEN 0
+        WHEN t.state = 'missed' AND t.reentry_count = 0 AND t.recovery_expires_at > pg_catalog.now() THEN 1
+        ELSE 2
+      END,
+      t.updated_at DESC
   )
   INTO v_result
   FROM public.queue_tokens t
@@ -251,7 +307,13 @@ BEGIN
   WHERE t.student_id = v_uid
     AND (p_token_id IS NULL OR t.id = p_token_id)
     AND (
-      t.state IN ('waiting', 'called', 'missed')
+      t.state IN ('waiting', 'called')
+      OR (
+        t.state = 'missed'
+        AND t.reentry_count = 0
+        AND t.recovery_expires_at IS NOT NULL
+        AND t.recovery_expires_at > pg_catalog.now()
+      )
       OR t.updated_at >= pg_catalog.now() - interval '24 hours'
     );
 
@@ -259,7 +321,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_my_token_status(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_my_token_status(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_token_status(uuid) TO authenticated;
 
 -- Student joins an open service queue
@@ -279,7 +341,8 @@ DECLARE
   v_service public.services;
   v_today date := public._campus_today();
   v_seq int;
-  v_active_count int;
+  v_code text;
+  v_reserved_count int;
   v_existing public.queue_tokens;
   v_token public.queue_tokens;
   v_receipt text := NULLIF(pg_catalog.btrim(p_order_receipt_ref), '');
@@ -302,6 +365,10 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(v_uid::text || ':' || v_service.id::text));
+
+  IF v_reason IS NOT NULL AND NOT (v_service.reasons ? v_reason) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Selected reason is not valid for this service.');
+  END IF;
 
   IF v_receipt IS NOT NULL AND v_service.slug <> 'canteen' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Order receipt reference is only supported for Canteen.');
@@ -342,11 +409,9 @@ BEGIN
     );
   END IF;
 
-  SELECT pg_catalog.count(*)::int INTO v_active_count
-  FROM public.queue_tokens t
-  WHERE t.service_id = v_service.id AND t.state IN ('waiting', 'called');
-
-  IF v_active_count >= v_service.max_capacity THEN
+  -- Capacity includes waiting + called + actively recoverable missed tokens
+  v_reserved_count := public._reserved_capacity_count(v_service.id, NULL);
+  IF v_reserved_count >= v_service.max_capacity THEN
     RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_FULL', 'message', 'This queue has reached capacity.');
   END IF;
 
@@ -355,6 +420,11 @@ BEGIN
   ON CONFLICT (service_id, service_date)
   DO UPDATE SET last_seq = public.service_counters.last_seq + 1
   RETURNING last_seq INTO v_seq;
+
+  v_code := v_service.code_prefix || '-' || CASE
+    WHEN v_seq < 1000 THEN pg_catalog.lpad(v_seq::text, 3, '0')
+    ELSE v_seq::text
+  END;
 
   INSERT INTO public.queue_tokens (
     service_id, student_id, created_by, is_walk_in, service_date,
@@ -367,7 +437,7 @@ BEGIN
     false,
     v_today,
     v_seq,
-    v_service.code_prefix || '-' || pg_catalog.lpad(v_seq::text, 3, '0'),
+    v_code,
     v_reason,
     v_receipt,
     'waiting',
@@ -383,6 +453,8 @@ BEGIN
     'joined',
     jsonb_build_object('reason', v_reason, 'has_receipt_ref', v_receipt IS NOT NULL)
   );
+
+  PERFORM public._bump_service_version(v_service.id);
 
   SELECT COALESCE(pg_catalog.array_agg(DISTINCT s2.name), ARRAY[]::text[])
   INTO v_other_services
@@ -403,7 +475,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.join_queue(text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.join_queue(text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.join_queue(text, text, text) TO authenticated;
 
 -- Staff adds an anonymous walk-in token (zero PII)
@@ -423,7 +495,8 @@ DECLARE
   v_service public.services;
   v_today date := public._campus_today();
   v_seq int;
-  v_active_count int;
+  v_code text;
+  v_reserved_count int;
   v_token public.queue_tokens;
   v_label text := COALESCE(NULLIF(pg_catalog.btrim(p_walk_in_label), ''), 'Walk-in');
   v_reason text := NULLIF(pg_catalog.btrim(p_reason), '');
@@ -440,15 +513,23 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_CLOSED', 'message', 'Reopen the queue before adding walk-ins.');
   END IF;
 
+  IF v_reason IS NOT NULL AND NOT (v_service.reasons ? v_reason) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Selected reason is not valid for this service.');
+  END IF;
+
+  IF pg_catalog.char_length(v_label) > 40 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Walk-in label must be 40 characters or fewer.');
+  END IF;
+
   IF v_receipt IS NOT NULL AND v_service.slug <> 'canteen' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Order receipt reference is only supported for Canteen.');
   END IF;
+  IF v_receipt IS NOT NULL AND pg_catalog.char_length(v_receipt) > 32 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Order receipt reference must be 32 characters or fewer.');
+  END IF;
 
-  SELECT pg_catalog.count(*)::int INTO v_active_count
-  FROM public.queue_tokens t
-  WHERE t.service_id = v_service.id AND t.state IN ('waiting', 'called');
-
-  IF v_active_count >= v_service.max_capacity THEN
+  v_reserved_count := public._reserved_capacity_count(v_service.id, NULL);
+  IF v_reserved_count >= v_service.max_capacity THEN
     RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_FULL', 'message', 'Queue has reached capacity.');
   END IF;
 
@@ -457,6 +538,11 @@ BEGIN
   ON CONFLICT (service_id, service_date)
   DO UPDATE SET last_seq = public.service_counters.last_seq + 1
   RETURNING last_seq INTO v_seq;
+
+  v_code := v_service.code_prefix || '-' || CASE
+    WHEN v_seq < 1000 THEN pg_catalog.lpad(v_seq::text, 3, '0')
+    ELSE v_seq::text
+  END;
 
   INSERT INTO public.queue_tokens (
     service_id, student_id, created_by, is_walk_in, walk_in_label,
@@ -468,10 +554,10 @@ BEGIN
     NULL,
     v_staff.id,
     true,
-    pg_catalog.left(v_label, 40),
+    v_label,
     v_today,
     v_seq,
-    v_service.code_prefix || '-' || pg_catalog.lpad(v_seq::text, 3, '0'),
+    v_code,
     v_reason,
     v_receipt,
     'waiting',
@@ -487,6 +573,8 @@ BEGIN
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
   VALUES (v_token.id, v_service.id, v_staff.id, 'walk_in_added', jsonb_build_object('label', v_token.walk_in_label));
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('token', to_jsonb(v_token)));
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN
@@ -494,10 +582,11 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.add_walk_in(uuid, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.add_walk_in(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.add_walk_in(uuid, text, text, text) TO authenticated;
 
 -- Internal helper: call next eligible token assuming services row is already locked FOR UPDATE
+-- Respects service closure policy: paused and drain_mode=true may call; closed with drain_mode=false cannot.
 CREATE OR REPLACE FUNCTION public._call_next_locked(
   p_service public.services,
   p_actor_id uuid
@@ -511,6 +600,10 @@ DECLARE
   v_next public.queue_tokens;
   v_wait_sec int;
 BEGIN
+  IF p_service.status = 'closed' AND p_service.drain_mode = false THEN
+    RETURN NULL;
+  END IF;
+
   SELECT t.* INTO v_next
   FROM public.queue_tokens t
   WHERE t.service_id = p_service.id
@@ -527,7 +620,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  v_wait_sec := pg_catalog.greatest(0, pg_catalog.floor(EXTRACT(EPOCH FROM (pg_catalog.now() - v_next.created_at)))::int);
+  v_wait_sec := GREATEST(0, pg_catalog.floor(EXTRACT(EPOCH FROM (pg_catalog.now() - v_next.created_at)))::int);
 
   UPDATE public.queue_tokens
   SET state = 'called',
@@ -543,9 +636,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public._call_next_locked(public.services, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._call_next_locked(public.services, uuid) FROM PUBLIC, anon, authenticated;
 
--- Staff calls next eligible token (single-counter occupancy enforced)
+-- Staff calls next eligible token (single-counter occupancy & closure policy enforced)
 CREATE OR REPLACE FUNCTION public.call_next_token(p_service_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -565,7 +658,11 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'Service not found.');
   END IF;
 
-  SELECT pg_catalog.count(*)::int INTO v_called_count
+  IF v_service.status = 'closed' AND v_service.drain_mode = false THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_CLOSED', 'message', 'Queue is closed without drain mode.');
+  END IF;
+
+  SELECT COUNT(*)::int INTO v_called_count
   FROM public.queue_tokens
   WHERE service_id = v_service.id AND state = 'called';
 
@@ -578,6 +675,8 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'No eligible waiting tokens to call.');
   END IF;
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('token', to_jsonb(v_next)));
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN
@@ -585,10 +684,10 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.call_next_token(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.call_next_token(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.call_next_token(uuid) TO authenticated;
 
--- Staff completes a called token (idempotent)
+-- Staff completes a called token (idempotent; allowed even when closed without drain)
 CREATE OR REPLACE FUNCTION public.complete_token(p_token_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -609,7 +708,6 @@ BEGIN
 
   v_staff := public._assert_staff_service(v_service_id);
 
-  -- Lock service before token
   SELECT * INTO v_service FROM public.services WHERE id = v_service_id FOR UPDATE;
   SELECT * INTO v_token FROM public.queue_tokens WHERE id = p_token_id FOR UPDATE;
 
@@ -625,7 +723,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'INVALID_STATE_TRANSITION', 'message', 'Only a called token can be completed.');
   END IF;
 
-  v_dur := pg_catalog.greatest(0, pg_catalog.floor(EXTRACT(EPOCH FROM (pg_catalog.now() - COALESCE(v_token.called_at, v_token.created_at))))::int);
+  v_dur := GREATEST(0, pg_catalog.floor(EXTRACT(EPOCH FROM (pg_catalog.now() - COALESCE(v_token.called_at, v_token.created_at))))::int);
 
   UPDATE public.queue_tokens
   SET state = 'completed',
@@ -636,6 +734,8 @@ BEGIN
 
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, service_duration_seconds)
   VALUES (v_token.id, v_service.id, v_staff.id, 'completed', v_dur);
+
+  PERFORM public._bump_service_version(v_service.id);
 
   RETURN jsonb_build_object(
     'ok', true,
@@ -648,10 +748,10 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.complete_token(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.complete_token(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.complete_token(uuid) TO authenticated;
 
--- Atomic Complete & Call Next
+-- Atomic Complete & Call Next (finishes active called token; skips calling next if closed without drain)
 CREATE OR REPLACE FUNCTION public.complete_and_call_next(p_token_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -680,7 +780,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'INVALID_STATE_TRANSITION', 'message', 'Token is no longer actively called.');
   END IF;
 
-  v_dur := pg_catalog.greatest(0, pg_catalog.floor(EXTRACT(EPOCH FROM (pg_catalog.now() - COALESCE(v_token.called_at, v_token.created_at))))::int);
+  v_dur := GREATEST(0, pg_catalog.floor(EXTRACT(EPOCH FROM (pg_catalog.now() - COALESCE(v_token.called_at, v_token.created_at))))::int);
 
   UPDATE public.queue_tokens
   SET state = 'completed',
@@ -693,6 +793,7 @@ BEGIN
   VALUES (v_token.id, v_service.id, v_staff.id, 'completed', v_dur);
 
   v_next := public._call_next_locked(v_service, v_staff.id);
+  PERFORM public._bump_service_version(v_service.id);
 
   RETURN jsonb_build_object(
     'ok', true,
@@ -708,10 +809,10 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.complete_and_call_next(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.complete_and_call_next(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.complete_and_call_next(uuid) TO authenticated;
 
--- Mark called token missed (frees counter immediately; sets 2-min recovery window on first miss)
+-- Mark called token missed (frees counter immediately; recovery allowed only when service accepts serving & reentry_count = 0)
 CREATE OR REPLACE FUNCTION public.mark_missed(p_token_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -740,7 +841,7 @@ BEGIN
   END IF;
 
   v_recovery_until := CASE
-    WHEN v_token.reentry_count = 0
+    WHEN v_token.reentry_count = 0 AND NOT (v_service.status = 'closed' AND v_service.drain_mode = false)
       THEN pg_catalog.now() + (v_service.missed_recovery_seconds * interval '1 second')
     ELSE NULL
   END;
@@ -762,6 +863,8 @@ BEGIN
     jsonb_build_object('reentry_count', v_token.reentry_count, 'recovery_expires_at', v_recovery_until)
   );
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('token', to_jsonb(v_token)));
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN
@@ -769,7 +872,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.mark_missed(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.mark_missed(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_missed(uuid) TO authenticated;
 
 -- Atomic No-show & Call Next
@@ -802,7 +905,7 @@ BEGIN
   END IF;
 
   v_recovery_until := CASE
-    WHEN v_token.reentry_count = 0
+    WHEN v_token.reentry_count = 0 AND NOT (v_service.status = 'closed' AND v_service.drain_mode = false)
       THEN pg_catalog.now() + (v_service.missed_recovery_seconds * interval '1 second')
     ELSE NULL
   END;
@@ -825,6 +928,7 @@ BEGIN
   );
 
   v_next := public._call_next_locked(v_service, v_staff.id);
+  PERFORM public._bump_service_version(v_service.id);
 
   RETURN jsonb_build_object(
     'ok', true,
@@ -840,10 +944,10 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.mark_missed_and_call_next(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.mark_missed_and_call_next(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_missed_and_call_next(uuid) TO authenticated;
 
--- Staff recovers a missed token once within the recovery window (never displaces a called token)
+-- Staff recovers a missed token once within the recovery window
 CREATE OR REPLACE FUNCTION public.reenter_missed_token(p_token_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -855,6 +959,7 @@ DECLARE
   v_service public.services;
   v_staff public.profiles;
   v_token public.queue_tokens;
+  v_reserved_other int;
 BEGIN
   SELECT service_id INTO v_service_id FROM public.queue_tokens WHERE id = p_token_id;
   IF NOT FOUND THEN
@@ -864,6 +969,10 @@ BEGIN
   v_staff := public._assert_staff_service(v_service_id);
 
   SELECT * INTO v_service FROM public.services WHERE id = v_service_id FOR UPDATE;
+  IF v_service.status = 'closed' AND v_service.drain_mode = false THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_CLOSED', 'message', 'Queue is closed without drain mode.');
+  END IF;
+
   SELECT * INTO v_token FROM public.queue_tokens WHERE id = p_token_id FOR UPDATE;
 
   IF v_token.state <> 'missed' THEN
@@ -872,6 +981,11 @@ BEGIN
 
   IF v_token.reentry_count >= 1 OR v_token.recovery_expires_at IS NULL OR pg_catalog.now() > v_token.recovery_expires_at THEN
     RETURN jsonb_build_object('ok', false, 'code', 'RECOVERY_EXPIRED', 'message', 'One-time recovery window has elapsed.');
+  END IF;
+
+  v_reserved_other := public._reserved_capacity_count(v_service.id, v_token.id);
+  IF v_reserved_other >= v_service.max_capacity THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'SERVICE_FULL', 'message', 'Queue capacity is currently full.');
   END IF;
 
   UPDATE public.queue_tokens
@@ -890,6 +1004,8 @@ BEGIN
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
   VALUES (v_token.id, v_service.id, v_staff.id, 'reentered', jsonb_build_object('via', 'staff'));
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('token', to_jsonb(v_token)));
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN
@@ -897,7 +1013,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.reenter_missed_token(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reenter_missed_token(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reenter_missed_token(uuid) TO authenticated;
 
 -- Student cancels own waiting token
@@ -943,11 +1059,13 @@ BEGIN
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
   VALUES (v_token.id, v_service.id, v_uid, 'cancelled', jsonb_build_object('by', 'student'));
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('token', to_jsonb(v_token)));
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.cancel_my_token(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.cancel_my_token(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_my_token(uuid) TO authenticated;
 
 -- Staff cancels an individual waiting, called, or missed token
@@ -979,6 +1097,7 @@ BEGIN
 
   UPDATE public.queue_tokens
   SET state = 'cancelled',
+      recovery_expires_at = NULL,
       cancelled_at = pg_catalog.now(),
       updated_at = pg_catalog.now()
   WHERE id = v_token.id
@@ -987,6 +1106,8 @@ BEGIN
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
   VALUES (v_token.id, v_service.id, v_staff.id, 'cancelled', jsonb_build_object('by', 'staff'));
 
+  PERFORM public._bump_service_version(v_service.id);
+
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('token', to_jsonb(v_token)));
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN
@@ -994,7 +1115,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.cancel_token_by_staff(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.cancel_token_by_staff(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_token_by_staff(uuid) TO authenticated;
 
 -- Service status transitions: open, pause, close (explicit drain or cancel_remaining)
@@ -1015,6 +1136,7 @@ BEGIN
   SET status = 'open',
       status_reason = NULL,
       drain_mode = false,
+      queue_version = queue_version + 1,
       updated_at = pg_catalog.now()
   WHERE id = p_service_id
   RETURNING * INTO v_service;
@@ -1029,7 +1151,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.open_service(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.open_service(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.open_service(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.pause_service(p_service_id uuid, p_reason text DEFAULT NULL)
@@ -1046,10 +1168,15 @@ BEGIN
   v_staff := public._assert_staff_service(p_service_id);
   SELECT * INTO v_service FROM public.services WHERE id = p_service_id FOR UPDATE;
 
+  IF v_reason IS NOT NULL AND pg_catalog.char_length(v_reason) > 160 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Status reason must be 160 characters or fewer.');
+  END IF;
+
   UPDATE public.services
   SET status = 'paused',
       status_reason = COALESCE(v_reason, 'Temporarily paused'),
       drain_mode = false,
+      queue_version = queue_version + 1,
       updated_at = pg_catalog.now()
   WHERE id = p_service_id
   RETURNING * INTO v_service;
@@ -1064,7 +1191,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.pause_service(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.pause_service(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.pause_service(uuid, text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.close_service(
@@ -1082,12 +1209,17 @@ DECLARE
   v_service public.services;
   v_reason text := COALESCE(NULLIF(pg_catalog.btrim(p_reason), ''), 'Service closed');
   v_cancelled_count int := 0;
+  v_invalidated_missed int := 0;
   v_row public.queue_tokens;
 BEGIN
   v_staff := public._assert_staff_service(p_service_id);
 
-  IF p_mode NOT IN ('drain', 'cancel_remaining') THEN
+  IF p_mode IS NULL OR p_mode NOT IN ('drain', 'cancel_remaining') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'CLOSE_REQUIRES_MODE', 'message', 'Choose drain or cancel_remaining when closing.');
+  END IF;
+
+  IF pg_catalog.char_length(v_reason) > 160 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Status reason must be 160 characters or fewer.');
   END IF;
 
   SELECT * INTO v_service FROM public.services WHERE id = p_service_id FOR UPDATE;
@@ -1106,23 +1238,48 @@ BEGIN
       INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
       VALUES (v_row.id, v_service.id, v_staff.id, 'cancelled', jsonb_build_object('by', 'service_close', 'reason', v_reason));
     END LOOP;
+
+    -- Also invalidate recoverable missed tokens so they cannot re-enter after non-draining close
+    UPDATE public.queue_tokens
+    SET recovery_expires_at = NULL,
+        updated_at = pg_catalog.now()
+    WHERE service_id = v_service.id
+      AND state = 'missed'
+      AND recovery_expires_at IS NOT NULL;
+    GET DIAGNOSTICS v_invalidated_missed = ROW_COUNT;
   END IF;
 
   UPDATE public.services
   SET status = 'closed',
       status_reason = v_reason,
       drain_mode = (p_mode = 'drain'),
+      queue_version = queue_version + 1,
       updated_at = pg_catalog.now()
   WHERE id = p_service_id
   RETURNING * INTO v_service;
 
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
-  VALUES (NULL, v_service.id, v_staff.id, 'service_closed', jsonb_build_object('mode', p_mode, 'reason', v_reason, 'cancelled_count', v_cancelled_count));
+  VALUES (
+    NULL,
+    v_service.id,
+    v_staff.id,
+    'service_closed',
+    jsonb_build_object(
+      'mode', p_mode,
+      'reason', v_reason,
+      'cancelled_count', v_cancelled_count,
+      'invalidated_missed_count', v_invalidated_missed
+    )
+  );
 
   RETURN jsonb_build_object(
     'ok', true,
     'code', 'OK',
-    'data', jsonb_build_object('service', to_jsonb(v_service), 'cancelled_count', v_cancelled_count)
+    'data', jsonb_build_object(
+      'service', to_jsonb(v_service),
+      'cancelled_count', v_cancelled_count,
+      'invalidated_missed_count', v_invalidated_missed
+    )
   );
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN
@@ -1130,7 +1287,7 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.close_service(uuid, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.close_service(uuid, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.close_service(uuid, text, text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.update_service_config(
@@ -1138,6 +1295,7 @@ CREATE OR REPLACE FUNCTION public.update_service_config(
   p_max_capacity int,
   p_default_service_seconds int,
   p_alert_ahead_threshold int DEFAULT NULL,
+  p_alert_minutes_threshold int DEFAULT NULL,
   p_checkin_freshness_seconds int DEFAULT NULL,
   p_missed_recovery_seconds int DEFAULT NULL
 )
@@ -1151,20 +1309,53 @@ DECLARE
   v_service public.services;
 BEGIN
   v_staff := public._assert_staff_service(p_service_id);
+
+  IF p_max_capacity IS NULL OR p_max_capacity < 1 OR p_max_capacity > 500 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Queue capacity must be between 1 and 500.');
+  END IF;
+  IF p_default_service_seconds IS NULL OR p_default_service_seconds < 30 OR p_default_service_seconds > 3600 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Default service duration must be between 30 and 3600 seconds.');
+  END IF;
+  IF p_alert_ahead_threshold IS NOT NULL AND (p_alert_ahead_threshold < 1 OR p_alert_ahead_threshold > 20) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Alert ahead threshold must be between 1 and 20.');
+  END IF;
+  IF p_alert_minutes_threshold IS NOT NULL AND (p_alert_minutes_threshold < 1 OR p_alert_minutes_threshold > 60) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Alert minutes threshold must be between 1 and 60.');
+  END IF;
+  IF p_checkin_freshness_seconds IS NOT NULL AND (p_checkin_freshness_seconds < 60 OR p_checkin_freshness_seconds > 3600) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Check-in freshness must be between 60 and 3600 seconds.');
+  END IF;
+  IF p_missed_recovery_seconds IS NOT NULL AND (p_missed_recovery_seconds < 30 OR p_missed_recovery_seconds > 900) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION_ERROR', 'message', 'Missed recovery window must be between 30 and 900 seconds.');
+  END IF;
+
   SELECT * INTO v_service FROM public.services WHERE id = p_service_id FOR UPDATE;
 
   UPDATE public.services
   SET max_capacity = p_max_capacity,
       default_service_seconds = p_default_service_seconds,
       alert_ahead_threshold = COALESCE(p_alert_ahead_threshold, alert_ahead_threshold),
+      alert_minutes_threshold = COALESCE(p_alert_minutes_threshold, alert_minutes_threshold),
       checkin_freshness_seconds = COALESCE(p_checkin_freshness_seconds, checkin_freshness_seconds),
       missed_recovery_seconds = COALESCE(p_missed_recovery_seconds, missed_recovery_seconds),
+      queue_version = queue_version + 1,
       updated_at = pg_catalog.now()
   WHERE id = p_service_id
   RETURNING * INTO v_service;
 
   INSERT INTO public.queue_events (token_id, service_id, actor_id, event_type, metadata)
-  VALUES (NULL, v_service.id, v_staff.id, 'service_configured', jsonb_build_object('max_capacity', v_service.max_capacity, 'default_service_seconds', v_service.default_service_seconds));
+  VALUES (
+    NULL,
+    v_service.id,
+    v_staff.id,
+    'service_configured',
+    jsonb_build_object(
+      'max_capacity', v_service.max_capacity,
+      'default_service_seconds', v_service.default_service_seconds,
+      'alert_ahead_threshold', v_service.alert_ahead_threshold,
+      'alert_minutes_threshold', v_service.alert_minutes_threshold
+    )
+  );
 
   RETURN jsonb_build_object('ok', true, 'code', 'OK', 'data', jsonb_build_object('service', to_jsonb(v_service)));
 EXCEPTION
@@ -1173,10 +1364,10 @@ EXCEPTION
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.update_service_config(uuid, int, int, int, int, int) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.update_service_config(uuid, int, int, int, int, int) TO authenticated;
+REVOKE ALL ON FUNCTION public.update_service_config(uuid, int, int, int, int, int, int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_service_config(uuid, int, int, int, int, int, int) TO authenticated;
 
--- Staff event-derived metrics (clearly separating actual student wait from counter service duration)
+-- Staff event-derived metrics (Asia/Kolkata event timestamps; separates missed events from missed state, and service duration from student wait)
 CREATE OR REPLACE FUNCTION public.get_staff_service_metrics(p_service_id uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1202,18 +1393,19 @@ BEGIN
   SELECT pg_catalog.jsonb_agg(
     jsonb_build_object(
       'service', to_jsonb(s),
+      'campus_today', v_today,
       'waiting_count', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
+        SELECT COUNT(*)::int FROM public.queue_tokens t
         WHERE t.service_id = s.id AND t.state = 'waiting'
       ),
       'on_site_count', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
+        SELECT COUNT(*)::int FROM public.queue_tokens t
         WHERE t.service_id = s.id AND t.state = 'waiting'
           AND s.queue_mode = 'arrival_aware'
           AND t.checked_in_at IS NOT NULL AND t.checkin_expires_at > pg_catalog.now()
       ),
       'on_the_way_count', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
+        SELECT COUNT(*)::int FROM public.queue_tokens t
         WHERE t.service_id = s.id AND t.state = 'waiting'
           AND s.queue_mode = 'arrival_aware'
           AND (t.checked_in_at IS NULL OR t.checkin_expires_at <= pg_catalog.now())
@@ -1224,15 +1416,23 @@ BEGIN
         LIMIT 1
       ),
       'completed_today', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
-        WHERE t.service_id = s.id AND t.service_date = v_today AND t.state = 'completed'
+        SELECT COUNT(*)::int FROM public.queue_events qe
+        WHERE qe.service_id = s.id
+          AND qe.event_type = 'completed'
+          AND (qe.created_at AT TIME ZONE 'Asia/Kolkata')::date = v_today
       ),
-      'missed_today', (
-        SELECT pg_catalog.count(*)::int FROM public.queue_tokens t
-        WHERE t.service_id = s.id AND t.service_date = v_today AND t.state = 'missed'
+      'missed_events_today', (
+        SELECT COUNT(*)::int FROM public.queue_events qe
+        WHERE qe.service_id = s.id
+          AND qe.event_type = 'missed'
+          AND (qe.created_at AT TIME ZONE 'Asia/Kolkata')::date = v_today
+      ),
+      'currently_missed_count', (
+        SELECT COUNT(*)::int FROM public.queue_tokens t
+        WHERE t.service_id = s.id AND t.state = 'missed'
       ),
       'median_student_wait_seconds', (
-        SELECT pg_catalog.percentile_cont(0.5) WITHIN GROUP (ORDER BY qe.wait_seconds)::int
+        SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY qe.wait_seconds)::int
         FROM public.queue_events qe
         WHERE qe.service_id = s.id AND qe.event_type = 'called'
           AND qe.wait_seconds IS NOT NULL
@@ -1241,7 +1441,13 @@ BEGIN
       'effective_service_seconds', eff.effective_seconds,
       'service_duration_samples', eff.sample_count
     )
-    ORDER BY s.name
+    ORDER BY CASE s.slug
+      WHEN 'canteen' THEN 1
+      WHEN 'library' THEN 2
+      WHEN 'academic-block' THEN 3
+      WHEN 'admin-block' THEN 4
+      ELSE 5
+    END
   )
   INTO v_rows
   FROM public.staff_service_assignments ssa
@@ -1254,5 +1460,5 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_staff_service_metrics(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_staff_service_metrics(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_staff_service_metrics(uuid) TO authenticated;

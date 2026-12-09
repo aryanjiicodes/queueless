@@ -1,15 +1,17 @@
 -- 0002_rls_policies.sql
--- Strict Row-Level Security and write revocation (all writes go through SECURITY DEFINER RPCs)
+-- Strict Row-Level Security, explicit schema/table grants, and write revocation.
 
-REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.services FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.staff_service_assignments FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.service_counters FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.canteen_qr_posters FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.queue_tokens FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.queue_events FROM anon, authenticated;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated;
 
-REVOKE SELECT ON public.service_counters FROM anon, authenticated;
+GRANT USAGE ON SCHEMA public TO authenticated;
+
+GRANT SELECT ON public.profiles TO authenticated;
+GRANT SELECT ON public.services TO authenticated;
+GRANT SELECT ON public.staff_service_assignments TO authenticated;
+GRANT SELECT ON public.canteen_qr_posters TO authenticated;
+GRANT SELECT ON public.queue_tokens TO authenticated;
+GRANT SELECT ON public.queue_events TO authenticated;
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;

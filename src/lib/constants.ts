@@ -7,6 +7,8 @@ export const DEFAULT_MISSED_RECOVERY_SECONDS = 120; // 2 minutes
 export const DEFAULT_ETA_SAMPLE_THRESHOLD = 5;
 export const BOUNDED_POLL_INTERVAL_MS = 15_000;
 
+export const SLICE_1_ENABLED_SLUGS: readonly ServiceSlug[] = ['library'];
+
 export const SERVICE_META: Record<
   ServiceSlug,
   { name: string; icon: string; prefix: string; subtitle: string }
@@ -37,10 +39,37 @@ export const SERVICE_META: Record<
   },
 };
 
-export function getPublicAppOrigin(): string {
-  const configured = import.meta.env.VITE_PUBLIC_APP_URL as string | undefined;
-  if (configured && configured.trim().length > 0) {
-    return configured.trim().replace(/\/+$/, '');
+export function validatePrintableQrOrigin():
+  | { ok: true; origin: string }
+  | { ok: false; error: string } {
+  const configured = (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.trim();
+  const rawOrigin =
+    configured && configured.length > 0 ? configured.replace(/\/+$/, '') : window.location.origin;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawOrigin);
+  } catch {
+    return {
+      ok: false,
+      error: 'Configured public app URL is invalid. Set a valid HTTPS origin in VITE_PUBLIC_APP_URL.',
+    };
   }
-  return window.location.origin;
+
+  if (parsed.hostname.endsWith('campus.edu')) {
+    return {
+      ok: false,
+      error: 'Placeholder campus.edu domain cannot be used for printable QR links.',
+    };
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return {
+      ok: false,
+      error:
+        'A deployed HTTPS origin is required before generating printable Canteen QR posters.',
+    };
+  }
+
+  return { ok: true, origin: parsed.origin };
 }
