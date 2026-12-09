@@ -84,7 +84,15 @@ export function StudentHomePage() {
       }
       setSelectedService(null);
       await refresh();
-      navigate('/student/token');
+      navigate(
+        res.data?.token?.id
+          ? `/student/token?tokenId=${res.data.token.id}`
+          : '/student/token',
+      );
+    } catch (err) {
+      setJoinError(
+        err instanceof Error ? err.message : 'Unable to join queue. Please try again.',
+      );
     } finally {
       setJoining(false);
     }
@@ -169,7 +177,7 @@ export function StudentHomePage() {
                 </div>
                 <ActionButton
                   variant="primary"
-                  onClick={() => navigate('/student/token')}
+                  onClick={() => navigate(`/student/token?tokenId=${activeBannerToken.token.id}`)}
                   className="w-full"
                 >
                   View token
@@ -230,7 +238,7 @@ export function StudentHomePage() {
               ctaDisabled={!activeFoodToken && openFoodOutlets.length === 0}
               onAction={() => {
                 if (activeFoodToken && foodOutlets.length <= 1) {
-                  navigate('/student/token');
+                  navigate(`/student/token?tokenId=${activeFoodToken.token.id}`);
                 } else {
                   setFoodSheetOpen(true);
                 }
@@ -301,7 +309,7 @@ export function StudentHomePage() {
                   ctaDisabled={existingToken ? false : !canJoin}
                   onAction={() => {
                     if (existingToken) {
-                      navigate('/student/token');
+                      navigate(`/student/token?tokenId=${existingToken.token.id}`);
                     } else if (canJoin) {
                       openJoinSheet(service);
                     }
@@ -369,7 +377,7 @@ export function StudentHomePage() {
                   onClick={() => {
                     if (existing) {
                       setFoodSheetOpen(false);
-                      navigate('/student/token');
+                      navigate(`/student/token?tokenId=${existing.token.id}`);
                     } else if (canJoin) {
                       openJoinSheet(outlet);
                     }
@@ -488,10 +496,10 @@ export function StudentHomePage() {
         outlet={selectedFoodOutlet}
         offline={connection === 'offline'}
         onClose={() => setSelectedFoodOutlet(null)}
-        onSuccess={async () => {
+        onSuccess={async (tokenId) => {
           setSelectedFoodOutlet(null);
           await refresh();
-          navigate('/student/token');
+          navigate(`/student/token?tokenId=${tokenId}`);
         }}
       />
     </StudentShell>

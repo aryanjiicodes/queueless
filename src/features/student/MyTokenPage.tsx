@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { StudentShell } from '../../components/layout/StudentShell';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
@@ -16,7 +16,7 @@ import { getServiceMeta } from '../../lib/constants';
 import { mapRpcError } from '../../lib/errors';
 import { formatEtaBasisNote, formatEtaRange } from '../../lib/eta';
 import { formatInr } from '../../lib/foodMenus';
-import type { FoodOrder } from '../../lib/types';
+import type { FoodOrder, StudentTokenStatus } from '../../lib/types';
 
 function FoodOrderTicketPanel({ order }: { order: FoodOrder }) {
   return (
@@ -52,41 +52,137 @@ function FoodOrderTicketPanel({ order }: { order: FoodOrder }) {
   );
 }
 
+function TokenPrivacyNotice() {
+  return (
+    <div className="rounded-sm bg-surface-card border border-border-subtle p-gutter-sm flex items-start gap-gutter-xs">
+      <span
+        className="material-symbols-outlined text-[16px] text-primary shrink-0 mt-0.5"
+        aria-hidden="true"
+      >
+        shield_lock
+      </span>
+      <p className="font-body text-body-sm text-on-surface-muted">
+        Keep your token private. Do not share your token number or ticket screenshot with anyone.
+        Show your live ticket only to authorized counter staff.
+      </p>
+    </div>
+  );
+}
+
 export function MyTokenPage() {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
-  const { tokens, loading, refreshing, error, connection, refresh } = useStudentPortalData(
-    profile?.id,
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    tokens,
+    activeTokens,
+    loading,
+    refreshing,
+    error,
+    connection,
+    refresh,
+  } = useStudentPortalData(profile?.id);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    searchParams.get('tokenId'),
+  );
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [completedBanner, setCompletedBanner] = useState<{
+    tokenCode: string;
+    serviceName: string;
+  } | null>(null);
 
+  const prevActiveRef = useRef<Map<string, StudentTokenStatus>>(new Map());
+  const requestedTokenId = searchParams.get('tokenId');
+
+  // Sync URL ?tokenId= param into selectedId when present and active
   useEffect(() => {
-    if (tokens.length === 0) {
+    if (requestedTokenId && activeTokens.some((t) => t.token.id === requestedTokenId)) {
+      setSelectedId(requestedTokenId);
+    }
+  }, [activeTokens, requestedTokenId]);
+
+  // Detect live transition from active -> completed and display a brief confirmation banner
+  useEffect(() => {
+    const prevMap = prevActiveRef.current;
+    if (prevMap.size > 0) {
+      for (const [prevId, prevItem] of prevMap.entries()) {
+        const stillActive = activeTokens.some((t) => t.token.id === prevId);
+        if (!stillActive) {
+          const updated = tokens.find((t) => t.token.id === prevId);
+          if (updated?.token.state === 'completed') {
+            setCompletedBanner({
+              tokenCode: prevItem.token.token_code,
+              serviceName: prevItem.service.name,
+            });
+          }
+        }
+      }
+    }
+
+    const nextMap = new Map<string, StudentTokenStatus>();
+    for (const item of activeTokens) {
+      nextMap.set(item.token.id, item);
+    }
+    prevActiveRef.current = nextMap;
+  }, [activeTokens, tokens]);
+
+  // Auto-dismiss brief completion confirmation after 5 seconds
+  useEffect(() => {
+    if (!completedBanner) return;
+    const timer = window.setTimeout(() => {
+      setCompletedBanner(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [completedBanner]);
+
+  // Keep selectedId pointed at a valid active token (cancelled/expired/completed are excluded)
+  useEffect(() => {
+    if (activeTokens.length === 0) {
       setSelectedId(null);
       return;
     }
-    if (!selectedId || !tokens.some((t) => t.token.id === selectedId)) {
-      setSelectedId(tokens[0].token.id);
+    if (!selectedId || !activeTokens.some((t) => t.token.id === selectedId)) {
+      setSelectedId(activeTokens[0].token.id);
     }
-  }, [selectedId, tokens]);
+  }, [activeTokens, selectedId]);
 
-  const current = tokens.find((t) => t.token.id === selectedId) ?? tokens[0] ?? null;
+  const current =
+    activeTokens.find((t) => t.token.id === selectedId) ?? activeTokens[0] ?? null;
+
+  function handleSelectToken(tokenId: string) {
+    setSelectedId(tokenId);
+    if (requestedTokenId) {
+      setSearchParams({ tokenId }, { replace: true });
+    }
+  }
 
   async function handleConfirmCancel() {
-    if (!current) return;
+    if (!current || cancelling) return;
+    const cancellingId = current.token.id;
     setCancelling(true);
     setActionError(null);
     try {
-      const res = await cancelMyTokenRpc(current.token.id);
+      const res = await cancelMyTokenRpc(cancellingId);
       if (!res.ok) {
         setActionError(mapRpcError(res.code, res.message));
+      } else {
+        // Remove cancelled token from URL query param if targeted
+        if (requestedTokenId === cancellingId) {
+          setSearchParams({}, { replace: true });
+        }
+        // Immediately select another remaining active token if present
+        const nextActive = activeTokens.find((t) => t.token.id !== cancellingId) ?? null;
+        setSelectedId(nextActive ? nextActive.token.id : null);
       }
       setConfirmCancelOpen(false);
       await refresh();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to cancel token. Please try again.',
+      );
     } finally {
       setCancelling(false);
     }
@@ -118,12 +214,47 @@ export function MyTokenPage() {
       {error ? <ErrorAlert message={error} onRetry={() => void refresh()} /> : null}
       {actionError ? <ErrorAlert message={actionError} /> : null}
 
+      {/* Brief completion confirmation banner */}
+      {completedBanner ? (
+        <div
+          role="status"
+          className="rounded-md bg-primary-tint border border-primary/30 p-gutter-md flex items-center justify-between gap-gutter-sm"
+        >
+          <div className="flex items-start gap-gutter-sm">
+            <span
+              className="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5"
+              aria-hidden="true"
+            >
+              task_alt
+            </span>
+            <div>
+              <p className="font-headline text-label-md text-on-surface">
+                Service completed · {completedBanner.tokenCode}
+              </p>
+              <p className="font-body text-body-sm text-on-surface-muted">
+                Your {completedBanner.serviceName} turn is finished and archived.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss completion notice"
+            onClick={() => setCompletedBanner(null)}
+            className="w-[36px] h-[36px] rounded text-on-surface-muted inline-flex items-center justify-center hover:bg-surface-card"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              close
+            </span>
+          </button>
+        </div>
+      ) : null}
+
       {loading ? (
         <SkeletonCard lines={4} />
       ) : !current ? (
         <EmptyState
           icon="confirmation_number"
-          title="No active queue token"
+          title="No active tokens"
           description="Join an open service queue from Home to receive a token and track your turn live."
           action={
             <ActionButton variant="primary" onClick={() => navigate('/student')} className="w-full">
@@ -133,14 +264,14 @@ export function MyTokenPage() {
         />
       ) : (
         <div className="flex flex-col gap-gutter-lg">
-          {/* Real Multi-Service Switcher (shown only when >1 token exists) */}
-          {tokens.length > 1 ? (
+          {/* Active-Only Multi-Service Token Switcher */}
+          {activeTokens.length > 1 ? (
             <div
               role="tablist"
-              aria-label="Your tokens"
+              aria-label="Your active tokens"
               className="flex gap-gutter-xs p-gutter-xs rounded-md bg-surface-container border border-border-subtle overflow-x-auto"
             >
-              {tokens.map((item) => {
+              {activeTokens.map((item) => {
                 const selected = item.token.id === current.token.id;
                 return (
                   <button
@@ -148,7 +279,7 @@ export function MyTokenPage() {
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => setSelectedId(item.token.id)}
+                    onClick={() => handleSelectToken(item.token.id)}
                     className={`min-h-[44px] px-gutter-md rounded-sm whitespace-nowrap text-label-sm ${
                       selected
                         ? 'bg-surface-card text-on-surface font-headline border border-border-subtle'
@@ -238,7 +369,10 @@ export function MyTokenPage() {
                           {current.token.order_receipt_ref}
                         </p>
                       </div>
-                      <span className="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">
+                      <span
+                        className="material-symbols-outlined text-[24px] text-primary"
+                        aria-hidden="true"
+                      >
                         receipt_long
                       </span>
                     </div>
@@ -248,6 +382,7 @@ export function MyTokenPage() {
                       Reason: {current.token.reason}
                     </p>
                   ) : null}
+                  <TokenPrivacyNotice />
                 </>
               }
             />
@@ -345,6 +480,8 @@ export function MyTokenPage() {
                     </div>
                   ) : null}
 
+                  <TokenPrivacyNotice />
+
                   <ActionButton
                     variant="danger"
                     icon="close"
@@ -359,65 +496,7 @@ export function MyTokenPage() {
             />
           ) : null}
 
-          {/* State: COMPLETED (Archived, visually distinct, never reusable) */}
-          {current.token.state === 'completed' ? (
-            <TwoPartTicketCard
-              tone="muted"
-              stubContent={
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <div>
-                    <p className="font-label text-label-sm text-on-surface-muted">
-                      {current.service.name} · Archived
-                    </p>
-                    <p className="font-mono text-headline-lg text-on-surface-muted line-through tabular-nums">
-                      {current.token.token_code}
-                    </p>
-                  </div>
-                  <StatusPill variant="completed" />
-                </div>
-              }
-              detailContent={
-                <>
-                  <p className="font-body text-body-sm text-on-surface-muted">
-                    Service completed. This token is archived and cannot be reused.
-                  </p>
-                  <ActionButton variant="primary" onClick={() => navigate('/student')}>
-                    Back to Home
-                  </ActionButton>
-                </>
-              }
-            />
-          ) : null}
-
-          {/* State: CANCELLED */}
-          {current.token.state === 'cancelled' ? (
-            <TwoPartTicketCard
-              tone="warning"
-              stubContent={
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <div>
-                    <p className="font-label text-label-sm">{current.service.name}</p>
-                    <p className="font-mono text-headline-lg tabular-nums">
-                      {current.token.token_code}
-                    </p>
-                  </div>
-                  <StatusPill variant="cancelled" />
-                </div>
-              }
-              detailContent={
-                <>
-                  <p className="font-body text-body-sm text-on-surface-muted">
-                    This token has been cancelled. You may rejoin any open queue from Home.
-                  </p>
-                  <ActionButton variant="primary" onClick={() => navigate('/student')}>
-                    Browse services
-                  </ActionButton>
-                </>
-              }
-            />
-          ) : null}
-
-          {/* State: MISSED */}
+          {/* State: RECOVERABLE MISSED (expired missed tokens are excluded from activeTokens) */}
           {current.token.state === 'missed' ? (
             <TwoPartTicketCard
               tone="warning"
@@ -435,15 +514,11 @@ export function MyTokenPage() {
               detailContent={
                 <>
                   <p className="font-body text-body-sm text-on-surface-muted">
-                    {current.can_recover_missed
-                      ? 'Your turn was marked missed. Ask counter staff within the recovery window for one-time re-entry.'
-                      : 'Missed turn recovery is no longer available. You can join again from Home.'}
+                    Your turn was marked missed. Ask counter staff within the recovery window for
+                    one-time re-entry.
                   </p>
-                  {!current.can_recover_missed ? (
-                    <ActionButton variant="primary" onClick={() => navigate('/student')}>
-                      Rejoin from Home
-                    </ActionButton>
-                  ) : null}
+                  {current.food_order ? <FoodOrderTicketPanel order={current.food_order} /> : null}
+                  <TokenPrivacyNotice />
                 </>
               }
             />

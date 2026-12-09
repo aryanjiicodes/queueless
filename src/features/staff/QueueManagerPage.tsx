@@ -120,6 +120,8 @@ export function QueueManagerPage() {
         setActionError(mapRpcError(res.code, res.message));
       }
       await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Action failed. Please try again.');
     } finally {
       setMutating(false);
     }
@@ -152,6 +154,8 @@ export function QueueManagerPage() {
         setSettingsOpen(false);
       }
       await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to save settings.');
     } finally {
       setMutating(false);
     }
@@ -178,6 +182,8 @@ export function QueueManagerPage() {
         setWalkInReceipt('');
       }
       await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to create walk-in token.');
     } finally {
       setMutating(false);
     }
@@ -196,6 +202,8 @@ export function QueueManagerPage() {
         setCloseReason('');
       }
       await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to close queue.');
     } finally {
       setMutating(false);
     }

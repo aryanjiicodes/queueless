@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { ErrorAlert } from '../../components/ui/ErrorAlert';
@@ -12,7 +12,7 @@ interface FoodOrderModalProps {
   outlet: StudentServiceOverview | null;
   offline: boolean;
   onClose: () => void;
-  onSuccess: () => Promise<void>;
+  onSuccess: (tokenId: string) => Promise<void>;
 }
 
 interface CartEntry {
@@ -44,6 +44,7 @@ export function FoodOrderModal({
   const [previewRef, setPreviewRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
 
   const menuItems = useMemo(() => {
     if (!outlet || !isFoodOutletSlug(outlet.slug)) return [];
@@ -147,7 +148,8 @@ export function FoodOrderModal({
   }
 
   async function handleContinueWithoutPayment() {
-    if (!outlet || cart.length === 0 || submitting) return;
+    if (!outlet || cart.length === 0 || submitting || submitLockRef.current) return;
+    submitLockRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -158,12 +160,19 @@ export function FoodOrderModal({
         is_custom: c.isCustom,
       }));
       const res = await submitFoodOrderAndJoinRpc(outlet.slug, payload);
-      if (!res.ok) {
+      if (!res.ok || !res.data?.token?.id) {
         setSubmitError(mapRpcError(res.code, res.message));
         return;
       }
-      await onSuccess();
+      await onSuccess(res.data.token.id);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Could not submit demo order. Please check your connection and try again.',
+      );
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   }
@@ -423,10 +432,11 @@ export function FoodOrderModal({
                   />
                 </div>
                 <p className="font-mono text-token-mono text-on-surface-muted tabular-nums">
-                  {previewRef}
+                  Demo preview ref: {previewRef}
                 </p>
                 <p className="font-body text-body-sm text-on-surface-muted text-center">
-                  Non-payable demonstration QR · {outlet.name}
+                  Demo checkout preview only — not a collection ticket. Press Continue without
+                  payment to receive your real {outlet.name} queue token.
                 </p>
               </div>
 
