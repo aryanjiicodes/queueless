@@ -50,7 +50,7 @@ const VARIANT_CONFIG: Record<
     icon: 'group_off',
   },
   unavailable: {
-    defaultLabel: 'Slice 2+',
+    defaultLabel: 'Unavailable',
     classes: 'bg-surface-container text-on-surface-muted',
     icon: 'schedule',
   },

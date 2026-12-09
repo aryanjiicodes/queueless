@@ -212,7 +212,13 @@ export function StudentHomePage() {
                   : 'Closed'
               }
               metricSecondary={`${totalFoodWaiting} total waiting`}
-              ctaLabel={activeFoodToken ? 'View token' : 'Select outlet'}
+              ctaLabel={
+                activeFoodToken && foodOutlets.length <= 1
+                  ? 'View token'
+                  : openFoodOutlets.length > 0
+                    ? 'Select outlet'
+                    : 'Closed'
+              }
               ctaVariant={activeFoodToken ? 'secondary' : 'primary'}
               ctaDisabled={!activeFoodToken && openFoodOutlets.length === 0}
               onAction={() => {

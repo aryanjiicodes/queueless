@@ -3,13 +3,63 @@ import { StaffShell } from '../../components/layout/StaffShell';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorAlert } from '../../components/ui/ErrorAlert';
 import { InsetMetricBox } from '../../components/ui/InsetMetricBox';
-import { ServiceCard } from '../../components/ui/ServiceCard';
 import { SkeletonCard } from '../../components/ui/SkeletonCard';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { useAuth } from '../auth/AuthContext';
 import { useStaffQueueData } from '../../hooks/useStaffQueueData';
-import { getServiceMeta } from '../../lib/constants';
-import { formatMinutesText, formatServiceEtaPreview } from '../../lib/eta';
+import {
+  CAMPUS_STANDARD_SLUGS,
+  FOOD_OUTLET_SLUGS,
+  getServiceMeta,
+} from '../../lib/constants';
+import { formatMinutesText } from '../../lib/eta';
+import type { StaffServiceMetrics } from '../../lib/types';
+
+function ServiceTile({
+  item,
+  onOpen,
+}: {
+  item: StaffServiceMetrics;
+  onOpen: () => void;
+}) {
+  const s = item.service;
+  const meta = getServiceMeta(s.slug);
+  const statusVariant =
+    s.status === 'open' ? 'open' : s.status === 'paused' ? 'paused' : 'closed';
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="w-full rounded-md bg-surface-card border border-border-subtle hover:border-primary/50 p-gutter-md lg:p-gutter-lg text-left flex flex-col justify-between gap-gutter-md transition-colors duration-state-change focus:outline-none focus:ring-2 focus:ring-primary/40"
+    >
+      <div className="flex items-center justify-between gap-gutter-xs w-full">
+        <span
+          className={`w-10 h-10 rounded-sm flex items-center justify-center shrink-0 ${
+            s.status === 'open'
+              ? 'bg-primary-tint text-on-primary-tint'
+              : 'bg-surface-container text-on-surface-muted'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+            {meta.icon}
+          </span>
+        </span>
+        <StatusPill variant={statusVariant} compact />
+      </div>
+
+      <div className="flex flex-col gap-gutter-xs">
+        <h3 className="font-headline text-title-md text-on-surface">{s.name}</h3>
+        <div className="flex items-baseline gap-gutter-xs">
+          <span className="font-metric text-metric-lg text-on-surface tabular-nums">
+            {item.waiting_count}
+          </span>
+          <span className="font-body text-body-sm text-on-surface-muted">waiting</span>
+        </div>
+      </div>
+    </button>
+  );
+}
 
 export function StaffDashboardPage() {
   const { profile, signOut } = useAuth();
@@ -28,21 +78,33 @@ export function StaffDashboardPage() {
       ? Math.round(waitSamples.reduce((a, b) => a + b, 0) / waitSamples.length)
       : null;
 
+  const campusTiles = metricsList.filter((m) =>
+    CAMPUS_STANDARD_SLUGS.includes(m.service.slug),
+  );
+  const foodTiles = metricsList.filter((m) =>
+    FOOD_OUTLET_SLUGS.includes(m.service.slug),
+  );
+
   return (
-    <StaffShell profile={profile} connection={connection} onSignOut={signOut}>
+    <StaffShell
+      profile={profile}
+      connection={connection}
+      metricsList={metricsList}
+      onSignOut={signOut}
+    >
       <header className="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-border-subtle">
         <div>
           <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">
-            Campus operations overview
+            Operations overview
           </h1>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Event-derived live queue status for your assigned campus counters.
+            Select any service tile to manage its live counter queue.
           </p>
         </div>
         <div className="flex items-center gap-gutter-sm">
           {profile?.is_demo ? (
             <span className="px-gutter-sm py-gutter-xs rounded-xs bg-surface-container text-on-surface-muted font-label text-label-sm">
-              Demonstration data
+              Demo workspace
             </span>
           ) : null}
           <div className="hidden lg:block">
@@ -72,87 +134,86 @@ export function StaffDashboardPage() {
 
       {error ? <ErrorAlert message={error} onRetry={() => void refresh()} /> : null}
 
-      {/* 4 Required KPI Panels */}
-      <section aria-label="Key operations metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md">
-        <InsetMetricBox
-          label="Total students waiting"
-          value={loading ? '—' : totalWaiting}
-          sublabel="Assigned counters"
-        />
+      {/* Compact Overall KPI Panels */}
+      <section
+        aria-label="Key operations metrics"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md"
+      >
+        <InsetMetricBox label="Total waiting" value={loading ? '—' : totalWaiting} />
         <InsetMetricBox
           label="Completed today"
           value={loading ? '—' : completedToday}
           tone="primary"
-          sublabel="Actual completed events"
         />
         <InsetMetricBox
-          label="Median student wait"
+          label="Median wait"
           value={loading ? '—' : formatMinutesText(overallWaitSeconds)}
-          sublabel="Join to called"
         />
         <InsetMetricBox
-          label="Missed turns today"
+          label="Missed turns"
           value={loading ? '—' : missedEventsToday}
           tone="warning"
-          sublabel="2-min recovery window"
         />
       </section>
 
-      {/* Assigned Services */}
-      <section aria-label="Service overview" className="flex flex-col gap-gutter-md">
-        <div className="flex items-center justify-between">
-          <h2 className="font-headline text-headline-md text-on-surface">
-            Assigned service queues
-          </h2>
-          <span className="font-label text-label-sm text-on-surface-muted tabular-nums">
-            {metricsList.length} assigned
-          </span>
+      {loading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md">
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
         </div>
+      ) : metricsList.length === 0 ? (
+        <EmptyState
+          icon="assignment_late"
+          title="No assigned services"
+          description="Ask an administrator to assign one or more campus services to your staff account."
+        />
+      ) : (
+        <div className="flex flex-col gap-gutter-xl">
+          {campusTiles.length > 0 ? (
+            <section aria-label="Campus Services" className="flex flex-col gap-gutter-sm">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-headline-md text-on-surface">
+                  Campus Services
+                </h2>
+                <span className="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  {campusTiles.length} counters
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-gutter-sm lg:gap-gutter-md">
+                {campusTiles.map((item) => (
+                  <ServiceTile
+                    key={item.service.id}
+                    item={item}
+                    onOpen={() => navigate(`/staff/queue/${item.service.slug}`)}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
 
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-            <SkeletonCard />
-            <SkeletonCard />
-          </div>
-        ) : metricsList.length === 0 ? (
-          <EmptyState
-            icon="assignment_late"
-            title="No assigned services"
-            description="Ask an administrator to assign one or more campus services to your staff account."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
-            {metricsList.map((item) => {
-              const s = item.service;
-              const meta = getServiceMeta(s.slug);
-              const statusVariant =
-                s.status === 'open' ? 'open' : s.status === 'paused' ? 'paused' : 'closed';
-
-              const eta = formatServiceEtaPreview(
-                item.waiting_count,
-                item.effective_service_seconds,
-                Boolean(item.current_called_code),
-                s.status,
-              );
-
-              return (
-                <ServiceCard
-                  key={s.id}
-                  name={s.name}
-                  subtitle={`${item.waiting_count} waiting · Called: ${item.current_called_code ?? 'None'}`}
-                  icon={meta.icon}
-                  statusVariant={statusVariant}
-                  muted={s.status !== 'open'}
-                  metricPrimary={eta}
-                  metricSecondary={`Completed today: ${item.completed_today} · Currently missed: ${item.currently_missed_count}`}
-                  ctaLabel="Manage queue"
-                  onAction={() => navigate(`/staff/queue/${s.slug}`)}
-                />
-              );
-            })}
-          </div>
-        )}
-      </section>
+          {foodTiles.length > 0 ? (
+            <section aria-label="Food Outlets" className="flex flex-col gap-gutter-sm">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-headline-md text-on-surface">Food Outlets</h2>
+                <span className="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  {foodTiles.length} outlets
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-gutter-sm lg:gap-gutter-md">
+                {foodTiles.map((item) => (
+                  <ServiceTile
+                    key={item.service.id}
+                    item={item}
+                    onOpen={() => navigate(`/staff/queue/${item.service.slug}`)}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+      )}
     </StaffShell>
   );
 }

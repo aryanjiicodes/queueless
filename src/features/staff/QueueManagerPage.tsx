@@ -195,7 +195,12 @@ export function QueueManagerPage() {
   }
 
   return (
-    <StaffShell profile={profile} connection={connection} onSignOut={signOut}>
+    <StaffShell
+      profile={profile}
+      connection={connection}
+      metricsList={metricsList}
+      onSignOut={signOut}
+    >
       {/* Top Controls Header */}
       <header className="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-border-subtle">
         <div className="flex flex-wrap items-center gap-gutter-sm lg:gap-gutter-md">
