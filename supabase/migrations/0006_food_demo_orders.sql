@@ -3,7 +3,7 @@
 -- Preserves all 0001-0005 schema, RLS, and queue engine safeguards.
 
 -- 1. Preloaded demonstration menu items per Food outlet
-CREATE TABLE public.food_menu_items (
+CREATE TABLE IF NOT EXISTS public.food_menu_items (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   service_id uuid NOT NULL REFERENCES public.services(id) ON DELETE CASCADE,
   name text NOT NULL CHECK (char_length(pg_catalog.btrim(name)) BETWEEN 1 AND 60),
@@ -16,7 +16,7 @@ CREATE TABLE public.food_menu_items (
 );
 
 -- 2. Food orders linked 1:1 with queue_tokens
-CREATE TABLE public.food_orders (
+CREATE TABLE IF NOT EXISTS public.food_orders (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   token_id uuid UNIQUE NOT NULL REFERENCES public.queue_tokens(id) ON DELETE CASCADE,
   service_id uuid NOT NULL REFERENCES public.services(id),
@@ -29,10 +29,10 @@ CREATE TABLE public.food_orders (
   created_at timestamptz NOT NULL DEFAULT pg_catalog.now()
 );
 
-CREATE INDEX idx_food_orders_service_created
+CREATE INDEX IF NOT EXISTS idx_food_orders_service_created
   ON public.food_orders (service_id, created_at DESC);
 
-CREATE INDEX idx_food_orders_student_created
+CREATE INDEX IF NOT EXISTS idx_food_orders_student_created
   ON public.food_orders (student_id, created_at DESC);
 
 -- 3. Strict RLS & grants (all writes via SECURITY DEFINER RPCs only)
@@ -42,18 +42,21 @@ GRANT SELECT ON public.food_menu_items, public.food_orders TO authenticated;
 ALTER TABLE public.food_menu_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.food_orders ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS food_menu_items_select_authenticated ON public.food_menu_items;
 CREATE POLICY food_menu_items_select_authenticated
   ON public.food_menu_items
   FOR SELECT
   TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS food_orders_select_student_own ON public.food_orders;
 CREATE POLICY food_orders_select_student_own
   ON public.food_orders
   FOR SELECT
   TO authenticated
   USING (student_id = auth.uid());
 
+DROP POLICY IF EXISTS food_orders_select_staff_assigned ON public.food_orders;
 CREATE POLICY food_orders_select_staff_assigned
   ON public.food_orders
   FOR SELECT
@@ -238,8 +241,11 @@ BEGIN
       WHERE fmi.service_id = v_service.id
         AND fmi.is_available = true
         AND (
-          (NULLIF(v_elem->>'menu_item_id', '') IS NOT NULL AND fmi.id = (v_elem->>'menu_item_id')::uuid)
-          OR fmi.name = v_item_name
+          CASE
+            WHEN NULLIF(v_elem->>'menu_item_id', '') IS NOT NULL
+              THEN fmi.id = (v_elem->>'menu_item_id')::uuid
+            ELSE fmi.name = v_item_name
+          END
         )
       LIMIT 1;
 
@@ -276,7 +282,7 @@ BEGIN
     ELSE v_seq::text
   END;
 
-  v_order_ref := 'DEMO-' || pg_catalog.to_char(v_today, 'YYMMDD') || '-' || v_code;
+  v_order_ref := 'DEMO-' || pg_catalog.to_char(v_today::timestamp, 'YYMMDD') || '-' || v_code;
 
   INSERT INTO public.queue_tokens (
     service_id, student_id, created_by, is_walk_in, service_date,
@@ -479,3 +485,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_my_token_status(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_token_status(uuid) TO authenticated;
+
+-- Reload PostgREST schema cache immediately
+NOTIFY pgrst, 'reload schema';
