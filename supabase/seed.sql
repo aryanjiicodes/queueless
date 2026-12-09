@@ -1,8 +1,9 @@
 -- seed.sql — Synthetic campus services & setup guide for fictional demo accounts.
+-- Slice 1 seeds Library as 'open' and the other three services as 'closed' until their slices unlock.
 -- Never store real student PII or production credentials in this file.
 
 INSERT INTO public.services (
-  slug, name, code_prefix, queue_mode, status, max_capacity,
+  slug, name, code_prefix, queue_mode, status, status_reason, drain_mode, max_capacity,
   default_service_seconds, reasons, checkin_freshness_seconds, missed_recovery_seconds,
   alert_ahead_threshold, alert_minutes_threshold
 )
@@ -12,7 +13,9 @@ VALUES
     'Canteen',
     'CAN',
     'arrival_aware',
-    'open',
+    'closed',
+    'Available in upcoming slice',
+    false,
     120,
     120,
     '["Meal counter pickup", "Pre-ordered counter pickup"]'::jsonb,
@@ -27,6 +30,8 @@ VALUES
     'LIB',
     'standard',
     'open',
+    NULL,
+    false,
     80,
     180,
     '["Book issue", "Book return", "Course reserve pickup", "Study room key", "General enquiry"]'::jsonb,
@@ -40,7 +45,9 @@ VALUES
     'Academic Block',
     'ACA',
     'standard',
-    'open',
+    'closed',
+    'Available in upcoming slice',
+    false,
     60,
     240,
     '["Course enquiry", "Exam documentation", "Advisor consultation"]'::jsonb,
@@ -54,7 +61,9 @@ VALUES
     'Admin Block',
     'ADM',
     'standard',
-    'open',
+    'closed',
+    'Available in upcoming slice',
+    false,
     60,
     240,
     '["Fee enquiry", "ID card", "Certificates", "General administration"]'::jsonb,
@@ -67,6 +76,9 @@ ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
   code_prefix = EXCLUDED.code_prefix,
   queue_mode = EXCLUDED.queue_mode,
+  status = EXCLUDED.status,
+  status_reason = EXCLUDED.status_reason,
+  drain_mode = EXCLUDED.drain_mode,
   reasons = EXCLUDED.reasons;
 
 -- NOTE ON DEMO ACCOUNTS:
