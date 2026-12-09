@@ -1,0 +1,348 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — Smart Canteen Queue Manager (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Staff Sidebar -->
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-surface-card border-r border-border-subtle p-gutter-lg flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 7h10M7 12h10M9 17h10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="font-headline text-headline-md text-primary tracking-tight" data-design-text-token="headline-md">queueless.</span>
+          </div>
+          <span class="self-start px-gutter-sm py-gutter-xs rounded-xs bg-surface-container text-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">Staff workspace</span>
+        </div>
+
+        <nav aria-label="Staff navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#overview" class="min-h-[44px] px-gutter-md rounded-md text-on-surface-muted hover:bg-surface-container hover:text-on-surface font-label text-label-lg flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="#live-queues" aria-current="page" class="min-h-[44px] px-gutter-md rounded-md bg-primary-tint text-on-primary-tint font-headline text-label-lg flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">view_list</span>
+            <span data-design-text-token="label-lg">Live Queues</span>
+          </a>
+          <a href="#canteen-qr" class="min-h-[44px] px-gutter-md rounded-md text-on-surface-muted hover:bg-surface-container hover:text-on-surface font-label text-label-lg flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-lg">Canteen QR</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-gutter-md border-t border-border-subtle flex flex-col gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-9 h-9 rounded-full bg-primary text-on-primary font-headline text-label-md flex items-center justify-center shrink-0" data-design-text-token="label-md">ML</span>
+          <div class="min-w-0">
+            <p class="font-headline text-label-md text-on-surface truncate" data-design-text-token="label-md">Maya Lin</p>
+            <p class="font-body text-label-sm text-on-surface-muted truncate" data-design-text-token="label-sm">Canteen Counter</p>
+          </div>
+        </div>
+        <button type="button" class="min-h-[44px] px-gutter-md rounded bg-surface-container text-on-surface-muted hover:text-on-surface font-label text-label-md inline-flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-md">Sign out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Canteen Queue Manager -->
+    <main class="flex-1 p-gutter-xl flex flex-col gap-gutter-lg max-w-[1200px]">
+      <!-- Top Controls Header -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-border-subtle">
+        <div class="flex items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-9 h-9 rounded-sm bg-primary-tint text-on-primary-tint flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">restaurant</span>
+            </span>
+            <div>
+              <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Canteen — Smart Arrival Queue</h1>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">On-site checked-in students are called before students still on the way.</p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" role="status" data-design-text-token="label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+            Open
+          </span>
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" role="status" data-design-text-token="label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+            Live updates
+          </span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" class="min-h-[44px] px-gutter-md rounded bg-primary-tint text-on-primary-tint border border-border-subtle font-headline text-label-md inline-flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+            <span data-design-text-token="label-md">Add walk-in</span>
+          </button>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded bg-warning-container text-on-warning-container border border-warning/20 font-headline text-label-md inline-flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">pause</span>
+            <span data-design-text-token="label-md">Pause</span>
+          </button>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded bg-surface-card text-on-surface border border-border-subtle font-headline text-label-md inline-flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-md">Settings</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Current Collection Ticket (Adapted Concept B Two-Part Ticket) -->
+      <section aria-label="Current collection ticket">
+        <article data-component-id="card-elevated-utility" data-component-type="card" data-component-variant="elevated" class="w-full rounded-lg bg-accent border border-primary/20 grid grid-cols-12 overflow-hidden">
+          <div class="col-span-5 bg-primary text-on-primary p-gutter-lg flex flex-col justify-between gap-gutter-sm border-r border-dashed border-accent/40">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="px-gutter-sm py-0.5 rounded-xs bg-accent text-on-accent font-headline text-label-sm" data-design-text-token="label-sm">Your turn</span>
+              <span class="px-gutter-sm py-0.5 rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Arrival checked in</span>
+            </div>
+            <div class="flex flex-wrap items-end justify-between gap-gutter-sm">
+              <div>
+                <p class="font-label text-label-sm text-accent" data-design-text-token="label-sm">Collection ticket</p>
+                <p class="font-mono text-display-lg text-on-primary tabular-nums" data-design-text-token="display-lg">CAN-041</p>
+              </div>
+              <div class="text-left">
+                <p class="font-label text-label-sm text-accent" data-design-text-token="label-sm">Existing receipt</p>
+                <p class="font-mono text-headline-md text-on-primary tabular-nums" data-design-text-token="headline-md">ORD-128</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-7 bg-primary-tint p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div>
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Handover verification</h2>
+                <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Visually match the student&#39;s digital ticket and existing receipt ORD-128 before handing over.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-sm">
+              <button type="button" class="min-h-[44px] px-gutter-md rounded bg-primary text-on-primary font-headline text-label-md inline-flex items-center justify-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">done_all</span>
+                <span data-design-text-token="label-md">Complete &amp; call next</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md rounded bg-surface-card text-on-primary-tint border border-primary/30 font-headline text-label-md inline-flex items-center justify-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+                <span data-design-text-token="label-md">Complete</span>
+              </button>
+              <button type="button" class="min-h-[44px] px-gutter-md rounded bg-error-container text-on-error-container border border-error/20 font-headline text-label-md inline-flex items-center justify-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_off</span>
+                <span data-design-text-token="label-md">No-show &amp; call next</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Two Adjacent Queue Lanes: On Site vs On the Way -->
+      <div class="grid grid-cols-12 gap-gutter-lg items-start">
+        <!-- Lane 1: On Site (Eligible to be called) -->
+        <section aria-label="On Site lane" class="col-span-6 rounded-md bg-surface-card border border-primary/30 flex flex-col">
+          <header class="px-gutter-lg py-gutter-md bg-primary-tint/50 border-b border-border-subtle flex items-center justify-between">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">On Site</h2>
+              <p class="font-body text-body-sm text-primary" data-design-text-token="body-sm">Fresh arrival check-in · Eligible to call next</p>
+            </div>
+            <span class="px-gutter-sm py-gutter-xs rounded-xs bg-primary text-on-primary font-headline text-label-sm tabular-nums" data-design-text-token="label-sm">3 ready</span>
+          </header>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <article class="p-gutter-md rounded-sm bg-surface border border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-token-mono text-primary tabular-nums">CAN-042</span>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm">Checked in · 2m ago</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Waiting 8 min · Receipt ORD-131</span>
+              </div>
+              <span class="font-label text-label-sm text-primary">Next up</span>
+            </article>
+
+            <article class="p-gutter-md rounded-sm bg-surface border border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-token-mono text-primary tabular-nums">CAN-044</span>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm">Checked in · 4m ago</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Waiting 6 min · Receipt ORD-134</span>
+              </div>
+            </article>
+
+            <article class="p-gutter-md rounded-sm bg-surface border border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-token-mono text-primary tabular-nums">CAN-045</span>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm">Checked in · 7m ago</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Waiting 5 min · No receipt</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Lane 2: On the Way (Does not block On Site) -->
+        <section aria-label="On the Way lane" class="col-span-6 rounded-md bg-surface-card border border-border-subtle flex flex-col">
+          <header class="px-gutter-lg py-gutter-md bg-surface border-b border-border-subtle flex items-center justify-between">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">On the Way</h2>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Not checked in or expired · Does not block On Site</p>
+            </div>
+            <span class="px-gutter-sm py-gutter-xs rounded-xs bg-surface-container text-on-surface-muted font-headline text-label-sm tabular-nums" data-design-text-token="label-sm">3 waiting</span>
+          </header>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <article class="p-gutter-md rounded-sm bg-surface border border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-token-mono text-on-surface tabular-nums">CAN-043</span>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-surface-container text-on-surface-muted font-label text-label-sm">Not checked in</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Waiting 9 min</span>
+              </div>
+              <button type="button" class="min-h-[44px] px-gutter-md rounded bg-primary-tint text-on-primary-tint border border-border-subtle font-headline text-label-sm">
+                <span data-design-text-token="label-sm">Mark arrived</span>
+              </button>
+            </article>
+
+            <article class="p-gutter-md rounded-sm bg-surface border border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-token-mono text-on-surface tabular-nums">CAN-046</span>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">Check-in expired</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Waiting 4 min</span>
+              </div>
+              <button type="button" class="min-h-[44px] px-gutter-md rounded bg-primary-tint text-on-primary-tint border border-border-subtle font-headline text-label-sm">
+                <span data-design-text-token="label-sm">Mark arrived</span>
+              </button>
+            </article>
+
+            <article class="p-gutter-md rounded-sm bg-surface border border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-token-mono text-on-surface tabular-nums">CAN-047</span>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-surface-container text-on-surface-muted font-label text-label-sm">Not checked in</span>
+                </div>
+                <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Waiting 2 min</span>
+              </div>
+              <button type="button" class="min-h-[44px] px-gutter-md rounded bg-primary-tint text-on-primary-tint border border-border-subtle font-headline text-label-sm">
+                <span data-design-text-token="label-sm">Mark arrived</span>
+              </button>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <!-- Missed Recovery Strip (2-minute recovery window) -->
+      <section aria-label="Missed recovery" class="rounded-md bg-surface-card border border-border-subtle p-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <span class="px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Missed recovery</span>
+          <span class="font-mono text-token-mono text-on-surface tabular-nums" data-design-text-token="token-mono">CAN-039</span>
+          <span class="font-body text-body-sm text-warning tabular-nums" data-design-text-token="body-sm">01:28 remaining · One-time recovery eligible</span>
+        </div>
+        <button type="button" class="min-h-[44px] px-gutter-md rounded bg-primary-tint text-on-primary-tint border border-border-subtle font-headline text-label-sm">
+          <span data-design-text-token="label-sm">Recover once</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

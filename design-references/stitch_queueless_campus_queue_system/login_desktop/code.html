@@ -1,0 +1,272 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — Login (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Branding & Campus Utility Panel -->
+    <aside class="col-span-5 bg-primary text-on-primary p-gutter-xl flex flex-col justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded-sm bg-on-primary text-primary flex items-center justify-center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 7h10M7 12h10M9 17h10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
+          </svg>
+        </span>
+        <span class="font-headline text-headline-lg text-on-primary tracking-tight" data-design-text-token="headline-lg">queueless.</span>
+      </div>
+
+      <div class="flex flex-col gap-gutter-lg max-w-md">
+        <span class="inline-flex self-start items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-accent text-on-accent font-label text-label-sm" data-design-text-token="label-sm">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+          Modern Campus Utility
+        </span>
+        <h1 class="font-headline text-display-lg text-on-primary text-balance" data-design-text-token="display-lg">Your turn. Your time.</h1>
+        <p class="font-body text-body-md text-accent text-pretty" data-design-text-token="body-md">Virtual queue management across campus counters. Students check in from anywhere; counter staff call and serve without physical crowding.</p>
+
+        <!-- Two-Part Ticket Preview Accent -->
+        <div class="rounded-lg bg-primary-tint text-on-surface p-gutter-md border border-accent/30 grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="w-8 h-8 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">restaurant</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-headline text-label-lg text-on-surface" data-design-text-token="label-lg">Canteen</p>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Arrival check-in</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="w-8 h-8 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-headline text-label-lg text-on-surface" data-design-text-token="label-lg">Library</p>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Live token queue</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="w-8 h-8 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">school</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-headline text-label-lg text-on-surface" data-design-text-token="label-lg">Academic Block</p>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Advising &amp; records</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="w-8 h-8 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance</span>
+            </span>
+            <div class="min-w-0">
+              <p class="font-headline text-label-lg text-on-surface" data-design-text-token="label-lg">Admin Block</p>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Counter services</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="font-body text-body-sm text-accent/80" data-design-text-token="body-sm">Authenticated accounts automatically route to the Student or Staff portal.</p>
+    </aside>
+
+    <!-- Right Authentication Panel -->
+    <main class="col-span-7 bg-surface flex items-center justify-center p-gutter-xl">
+      <div class="w-full max-w-[440px] flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Welcome back</h2>
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Sign in with your campus credentials to continue.</p>
+        </div>
+
+        <section class="rounded-lg bg-surface-card border border-border-subtle p-gutter-xl flex flex-col gap-gutter-md">
+          <!-- Error Message -->
+          <div id="desktop-login-error" role="alert" class="hidden rounded-sm bg-error-container text-on-error-container border border-error/20 p-gutter-md flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">error</span>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Authentication failed</span>
+              <span class="font-body text-body-sm" data-design-text-token="body-sm">Your campus email or password could not be verified.</span>
+            </div>
+          </div>
+
+          <form class="flex flex-col gap-gutter-md" novalidate>
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Campus email</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-gutter-md pointer-events-none" aria-hidden="true">mail</span>
+                <input id="d-email" type="email" value="staff.counter@campus.edu" placeholder="name@campus.edu" class="min-h-[44px] w-full rounded bg-surface-card border border-border-subtle pl-10 pr-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:ring-primary">
+              </div>
+            </label>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="d-password" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Password</label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-gutter-md pointer-events-none" aria-hidden="true">lock</span>
+                <input id="d-password" type="password" value="campus2026" placeholder="Enter your password" class="min-h-[44px] w-full rounded bg-surface-card border border-border-subtle pl-10 pr-12 font-body text-body-md text-on-surface focus:border-primary focus:ring-primary">
+                <button id="d-toggle-pw" type="button" aria-label="Show password" class="w-[44px] h-[44px] absolute right-0 inline-flex items-center justify-center text-on-surface-muted hover:text-on-surface">
+                  <span id="d-toggle-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </div>
+
+            <button id="d-signin-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="min-h-[44px] w-full rounded bg-primary text-on-primary font-headline text-label-lg inline-flex items-center justify-center gap-gutter-sm transition-opacity duration-state-change hover:opacity-90">
+              <span id="d-signin-label" data-design-text-token="label-lg">Sign in</span>
+            </button>
+          </form>
+
+          <div class="pt-gutter-sm border-t border-border-subtle flex items-center justify-between gap-gutter-sm">
+            <button id="d-err-btn" type="button" class="min-h-[44px] px-gutter-md rounded bg-surface-container text-on-surface-muted font-label text-label-sm hover:text-on-surface">
+              <span data-design-text-token="label-sm">Toggle error state</span>
+            </button>
+            <button id="d-load-btn" type="button" class="min-h-[44px] px-gutter-md rounded bg-surface-container text-on-surface-muted font-label text-label-sm hover:text-on-surface">
+              <span data-design-text-token="label-sm">Toggle loading state</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Demo Account Presets -->
+        <section aria-label="Demo account presets" class="rounded-md bg-surface-container border border-border-subtle p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Demo account presets</span>
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Portal assigned by account</span>
+          </div>
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" data-d-preset="alex.rivera@campus.edu" class="min-h-[44px] p-gutter-sm rounded bg-surface-card border border-border-subtle text-left hover:border-primary/40">
+              <p class="font-headline text-label-md text-on-surface" data-design-text-token="label-md">Alex Rivera (Student)</p>
+              <p class="font-mono text-label-sm text-on-surface-muted" data-design-text-token="label-sm">alex.rivera@campus.edu</p>
+            </button>
+            <button type="button" data-d-preset="staff.counter@campus.edu" class="min-h-[44px] p-gutter-sm rounded bg-surface-card border border-border-subtle text-left hover:border-primary/40">
+              <p class="font-headline text-label-md text-on-surface" data-design-text-token="label-md">Maya Lin (Counter Staff)</p>
+              <p class="font-mono text-label-sm text-on-surface-muted" data-design-text-token="label-sm">staff.counter@campus.edu</p>
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var pw = document.getElementById('d-password');
+      var tBtn = document.getElementById('d-toggle-pw');
+      var tIcon = document.getElementById('d-toggle-icon');
+      var err = document.getElementById('desktop-login-error');
+      var sBtn = document.getElementById('d-signin-btn');
+      var sLbl = document.getElementById('d-signin-label');
+
+      tBtn.addEventListener('click', function () {
+        var isPw = pw.type === 'password';
+        pw.type = isPw ? 'text' : 'password';
+        tIcon.textContent = isPw ? 'visibility_off' : 'visibility';
+      });
+      document.querySelectorAll('[data-d-preset]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.getElementById('d-email').value = b.getAttribute('data-d-preset');
+          err.classList.add('hidden');
+        });
+      });
+      document.getElementById('d-err-btn').addEventListener('click', function () { err.classList.toggle('hidden'); });
+      document.getElementById('d-load-btn').addEventListener('click', function () {
+        var loading = sBtn.disabled;
+        sBtn.disabled = !loading;
+        sBtn.classList.toggle('opacity-70', !loading);
+        sLbl.textContent = loading ? 'Sign in' : 'Signing in...';
+      });
+    })();
+  </script>
+
+
+</body></html>

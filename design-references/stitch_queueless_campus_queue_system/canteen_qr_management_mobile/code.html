@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — Canteen QR Management (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Compact Staff Mobile Header -->
+    <header class="px-page-x pt-gutter-md pb-gutter-sm flex flex-col gap-gutter-sm bg-surface-card border-b border-border-subtle">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 7h10M7 12h10M9 17h10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span class="font-headline text-headline-md text-primary tracking-tight" data-design-text-token="headline-md">queueless.</span>
+          <span class="px-gutter-xs py-0.5 rounded-xs bg-surface-container text-on-surface-muted font-label text-label-sm">Staff</span>
+        </div>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" role="status">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+          Active
+        </span>
+      </div>
+
+      <nav aria-label="Staff navigation" class="grid grid-cols-3 gap-gutter-xs">
+        <a href="#overview" class="min-h-[44px] rounded-sm text-on-surface-muted hover:bg-surface-container font-label text-label-sm flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">dashboard</span>
+          <span>Overview</span>
+        </a>
+        <a href="#live-queues" class="min-h-[44px] rounded-sm text-on-surface-muted hover:bg-surface-container font-label text-label-sm flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">view_list</span>
+          <span>Live Queues</span>
+        </a>
+        <a href="#canteen-qr" aria-current="page" class="min-h-[44px] rounded-sm bg-primary-tint text-on-primary-tint font-headline text-label-sm flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code_2</span>
+          <span>Canteen QR</span>
+        </a>
+      </nav>
+    </header>
+
+    <main class="flex-1 px-page-x pt-gutter-lg pb-gutter-xl flex flex-col gap-gutter-lg">
+      <div>
+        <h1 class="font-headline text-headline-lg-mobile text-on-surface" data-design-text-token="headline-lg-mobile">Canteen QR</h1>
+        <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Fixed printable arrival check-in poster.</p>
+      </div>
+
+      <!-- QR Preview Card -->
+      <section class="rounded-lg bg-surface-card border border-border-subtle p-gutter-lg flex flex-col items-center gap-gutter-md">
+        <div class="w-[220px] h-[220px] rounded-md bg-surface-card border border-border-subtle p-gutter-md flex items-center justify-center">
+          <svg viewBox="0 0 120 120" class="w-full h-full text-on-surface" aria-label="Canteen arrival check-in QR code">
+            <rect width="120" height="120" fill="#FFFFFF"></rect>
+            <rect x="8" y="8" width="28" height="28" fill="none" stroke="currentColor" stroke-width="4"></rect>
+            <rect x="16" y="16" width="12" height="12" fill="currentColor"></rect>
+            <rect x="84" y="8" width="28" height="28" fill="none" stroke="currentColor" stroke-width="4"></rect>
+            <rect x="92" y="16" width="12" height="12" fill="currentColor"></rect>
+            <rect x="8" y="84" width="28" height="28" fill="none" stroke="currentColor" stroke-width="4"></rect>
+            <rect x="16" y="92" width="12" height="12" fill="currentColor"></rect>
+            <rect x="44" y="12" width="8" height="8" fill="currentColor"></rect>
+            <rect x="60" y="12" width="8" height="8" fill="currentColor"></rect>
+            <rect x="52" y="24" width="8" height="8" fill="currentColor"></rect>
+            <rect x="44" y="36" width="16" height="8" fill="currentColor"></rect>
+            <rect x="12" y="48" width="8" height="8" fill="currentColor"></rect>
+            <rect x="28" y="48" width="8" height="8" fill="currentColor"></rect>
+            <rect x="44" y="52" width="12" height="12" fill="currentColor"></rect>
+            <rect x="64" y="48" width="8" height="16" fill="currentColor"></rect>
+            <rect x="84" y="48" width="12" height="8" fill="currentColor"></rect>
+            <rect x="104" y="56" width="8" height="8" fill="currentColor"></rect>
+            <rect x="12" y="64" width="16" height="8" fill="currentColor"></rect>
+            <rect x="44" y="72" width="8" height="8" fill="currentColor"></rect>
+            <rect x="60" y="72" width="12" height="8" fill="currentColor"></rect>
+            <rect x="84" y="72" width="8" height="12" fill="currentColor"></rect>
+            <rect x="48" y="88" width="12" height="8" fill="currentColor"></rect>
+            <rect x="68" y="88" width="8" height="12" fill="currentColor"></rect>
+            <rect x="88" y="92" width="16" height="8" fill="currentColor"></rect>
+            <rect x="52" y="104" width="8" height="8" fill="currentColor"></rect>
+            <rect x="80" y="104" width="8" height="8" fill="currentColor"></rect>
+          </svg>
+        </div>
+
+        <div class="w-full flex flex-col gap-gutter-sm">
+          <button type="button" class="min-h-[44px] w-full rounded bg-primary text-on-primary font-headline text-label-lg inline-flex items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">print</span>
+            <span>Print poster</span>
+          </button>
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" class="min-h-[44px] rounded bg-primary-tint text-on-primary-tint border border-border-subtle font-headline text-label-md inline-flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              <span>Download QR</span>
+            </button>
+            <button type="button" class="min-h-[44px] rounded bg-surface-card text-on-surface border border-border-subtle font-headline text-label-md inline-flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
+              <span>Copy link</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions & Limitation -->
+      <div class="rounded-md bg-surface-card p-gutter-md border border-border-subtle flex flex-col gap-gutter-xs">
+        <h2 class="font-headline text-title-md text-on-surface">Counter placement</h2>
+        <p class="font-body text-body-sm text-on-surface-muted">Print the A5 poster and place it at the canteen counter. Students scan with their phone camera when they arrive.</p>
+      </div>
+
+      <div class="rounded-md bg-warning-container text-on-warning-container border border-warning/20 p-gutter-md flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">info</span>
+        <p class="font-body text-body-sm">Self-service arrival signal only—not proof of payment, identity, or order verification.</p>
+      </div>
+
+      <button type="button" class="min-h-[44px] w-full rounded bg-error-container text-on-error-container border border-error/20 font-headline text-label-lg">
+        Disable or replace QR
+      </button>
+    </main>
+  </div>
+
+
+</body></html>

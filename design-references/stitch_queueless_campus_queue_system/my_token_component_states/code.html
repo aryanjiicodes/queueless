@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — My Token Component States</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body p-gutter-xl">
+  <div class="max-w-[820px] mx-auto flex flex-col gap-gutter-xl">
+    <header class="pb-gutter-md border-b border-border-subtle flex items-center justify-between">
+      <div>
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">My Token — Component States</h1>
+        <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">All 11 token lifecycle states inheriting Concept B&#39;s two-part ticket and utility card system.</p>
+      </div>
+      <span class="px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm">11 states</span>
+    </header>
+
+    <div class="grid grid-cols-2 gap-gutter-lg items-start">
+      <!-- 1. No active token -->
+      <article class="rounded-lg bg-surface-card border border-border-subtle p-gutter-lg flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-on-surface-muted">1. No active token</span>
+        <div class="p-gutter-md rounded-md bg-surface border border-border-subtle flex flex-col items-center text-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-[24px] text-on-surface-muted" aria-hidden="true">confirmation_number</span>
+          <p class="font-headline text-title-md text-on-surface">No active queue token</p>
+          <p class="font-body text-body-sm text-on-surface-muted">Join Canteen, Library, Academic Block, or Admin Block from Home.</p>
+        </div>
+      </article>
+
+      <!-- 2. Waiting -->
+      <article class="rounded-lg bg-accent border border-primary/20 overflow-hidden flex flex-col">
+        <div class="bg-primary text-on-primary p-gutter-md flex items-center justify-between border-b border-dashed border-accent/40">
+          <div>
+            <span class="font-label text-label-sm text-accent">2. Waiting · Library</span>
+            <p class="font-mono text-headline-md text-on-primary tabular-nums">LIB-024</p>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-xs bg-accent text-on-accent font-label text-label-sm">Waiting</span>
+        </div>
+        <div class="bg-primary-tint p-gutter-md flex items-center justify-between">
+          <span class="font-body text-body-sm text-on-surface tabular-nums">3 ahead · 5–8 min</span>
+          <span class="font-mono text-token-mono text-primary tabular-nums">Serving LIB-020</span>
+        </div>
+      </article>
+
+      <!-- 3. Turn approaching -->
+      <article class="rounded-lg bg-surface-card border border-warning/40 overflow-hidden flex flex-col">
+        <div class="bg-primary text-on-primary p-gutter-md flex items-center justify-between border-b border-dashed border-accent/40">
+          <div>
+            <span class="font-label text-label-sm text-accent">3. Turn approaching · Library</span>
+            <p class="font-mono text-headline-md text-on-primary tabular-nums">LIB-021</p>
+          </div>
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">
+            <span class="material-symbols-outlined text-[12px]" aria-hidden="true">notifications_active</span>
+            Next soon
+          </span>
+        </div>
+        <div class="bg-warning-container/40 p-gutter-md">
+          <p class="font-body text-body-sm text-on-warning-container">1 person ahead. Head to the Library desk now.</p>
+        </div>
+      </article>
+
+      <!-- 4. Arrival check-in required -->
+      <article class="rounded-lg bg-accent border border-primary/20 overflow-hidden flex flex-col">
+        <div class="bg-primary text-on-primary p-gutter-md flex items-center justify-between border-b border-dashed border-accent/40">
+          <div>
+            <span class="font-label text-label-sm text-accent">4. Arrival check-in required · Canteen</span>
+            <p class="font-mono text-headline-md text-on-primary tabular-nums">CAN-041</p>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">Check-in needed</span>
+        </div>
+        <div class="bg-primary-tint p-gutter-md">
+          <p class="font-body text-body-sm text-on-surface">Scan the printed QR at the canteen counter with your phone camera when you arrive.</p>
+        </div>
+      </article>
+
+      <!-- 5. Checked in -->
+      <article class="rounded-lg bg-accent border border-primary/20 overflow-hidden flex flex-col">
+        <div class="bg-primary text-on-primary p-gutter-md flex items-center justify-between border-b border-dashed border-accent/40">
+          <div>
+            <span class="font-label text-label-sm text-accent">5. Checked in · Canteen</span>
+            <p class="font-mono text-headline-md text-on-primary tabular-nums">CAN-042</p>
+          </div>
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-xs bg-accent text-on-accent font-label text-label-sm">
+            <span class="material-symbols-outlined text-[12px]" aria-hidden="true">check_circle</span>
+            Checked in
+          </span>
+        </div>
+        <div class="bg-primary-tint p-gutter-md flex items-center justify-between">
+          <span class="font-body text-body-sm text-primary">On-site lane · Fresh (2m ago)</span>
+          <span class="font-mono text-token-mono text-on-surface">ORD-131</span>
+        </div>
+      </article>
+
+      <!-- 6. Check-in expired -->
+      <article class="rounded-lg bg-surface-card border border-warning/40 overflow-hidden flex flex-col">
+        <div class="bg-surface-container text-on-surface p-gutter-md flex items-center justify-between border-b border-dashed border-border-subtle">
+          <div>
+            <span class="font-label text-label-sm text-on-surface-muted">6. Check-in expired · Canteen</span>
+            <p class="font-mono text-headline-md text-on-surface tabular-nums">CAN-046</p>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm">Expired</span>
+        </div>
+        <div class="bg-surface p-gutter-md">
+          <p class="font-body text-body-sm text-on-warning-container">Your 15-min check-in window expired. Scan the counter QR again or ask staff.</p>
+        </div>
+      </article>
+
+      <!-- 7. Your turn (High-Visibility Collection Ticket) -->
+      <article class="rounded-lg bg-primary border-2 border-primary overflow-hidden flex flex-col">
+        <div class="bg-primary text-on-primary p-gutter-md flex items-center justify-between border-b-2 border-dashed border-accent/60">
+          <div>
+            <span class="font-label text-label-sm text-accent">7. Your turn · Collection ticket</span>
+            <p class="font-mono text-headline-lg text-on-primary tabular-nums">CAN-041</p>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-xs bg-accent text-on-accent font-headline text-label-sm">Your turn</span>
+        </div>
+        <div class="bg-accent p-gutter-md flex items-center justify-between text-on-accent">
+          <span class="font-headline text-label-md">Show ticket &amp; receipt to staff</span>
+          <span class="font-mono text-token-mono bg-surface-card px-gutter-sm py-0.5 rounded-xs">ORD-128</span>
+        </div>
+      </article>
+
+      <!-- 8. Missed turn with recovery window -->
+      <article class="rounded-lg bg-surface-card border border-warning/40 overflow-hidden flex flex-col">
+        <div class="bg-warning-container text-on-warning-container p-gutter-md flex items-center justify-between border-b border-dashed border-warning/30">
+          <div>
+            <span class="font-label text-label-sm">8. Missed turn · Recovery open</span>
+            <p class="font-mono text-headline-md tabular-nums">CAN-039</p>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-xs bg-surface-card text-warning font-mono text-label-sm tabular-nums">01:28 left</span>
+        </div>
+        <div class="bg-surface p-gutter-md">
+          <p class="font-body text-body-sm text-on-surface-muted">One-time recovery available. Ask counter staff within the 2-minute window.</p>
+        </div>
+      </article>
+
+      <!-- 9. Completed (Visibly distinct, never resembles a valid collection ticket) -->
+      <article class="rounded-lg bg-surface-container border border-border-subtle overflow-hidden flex flex-col">
+        <div class="bg-surface-container text-on-surface-muted p-gutter-md flex items-center justify-between border-b border-border-subtle">
+          <div>
+            <span class="font-label text-label-sm">9. Completed · Archived</span>
+            <p class="font-mono text-headline-md line-through tabular-nums">LIB-015</p>
+          </div>
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-xs bg-surface-card border border-border-subtle text-on-surface-muted font-label text-label-sm">
+            <span class="material-symbols-outlined text-[12px]" aria-hidden="true">task_alt</span>
+            Completed
+          </span>
+        </div>
+        <div class="bg-surface p-gutter-md">
+          <p class="font-body text-body-sm text-on-surface-muted">Served at 10:14 AM. This ticket is no longer valid for collection.</p>
+        </div>
+      </article>
+
+      <!-- 10. Cancelled -->
+      <article class="rounded-lg bg-surface-card border border-error/30 overflow-hidden flex flex-col">
+        <div class="bg-error-container text-on-error-container p-gutter-md flex items-center justify-between border-b border-error/20">
+          <div>
+            <span class="font-label text-label-sm">10. Cancelled</span>
+            <p class="font-mono text-headline-md tabular-nums">ACA-009</p>
+          </div>
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-xs bg-surface-card text-error font-label text-label-sm">
+            <span class="material-symbols-outlined text-[12px]" aria-hidden="true">cancel</span>
+            Cancelled
+          </span>
+        </div>
+        <div class="bg-surface p-gutter-md">
+          <p class="font-body text-body-sm text-on-surface-muted">Token cancelled by student. You can rejoin any open queue.</p>
+        </div>
+      </article>
+
+      <!-- 11. Offline or reconnecting -->
+      <article class="col-span-2 rounded-lg bg-surface-card border border-error/30 p-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-9 h-9 rounded-sm bg-error-container text-on-error-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_off</span>
+          </span>
+          <div>
+            <p class="font-headline text-title-md text-on-surface">11. Offline / Reconnecting</p>
+            <p class="font-body text-body-sm text-on-surface-muted">Showing last synced token LIB-024. Reconnecting for live queue updates...</p>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm" role="status">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">sync</span>
+          Reconnecting
+        </span>
+      </article>
+    </div>
+  </div>
+
+
+</body></html>

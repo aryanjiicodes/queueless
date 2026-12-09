@@ -1,0 +1,346 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — My Token (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col justify-between relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Compact Utility Header (identical to Student Home) -->
+    <header class="px-page-x pt-gutter-md pb-gutter-sm flex items-center justify-between bg-surface-card border-b border-border-subtle">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-7 h-7 rounded-sm bg-primary text-on-primary flex items-center justify-center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 7h10M7 12h10M9 17h10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
+          </svg>
+        </span>
+        <span class="font-headline text-headline-md text-primary tracking-tight" data-design-text-token="headline-md">queueless.</span>
+      </div>
+      <div class="flex items-center gap-gutter-xs">
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" role="status" data-design-text-token="label-sm">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+          Live updates
+        </span>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Refresh queue status" class="w-[44px] h-[44px] rounded text-on-surface-muted inline-flex items-center justify-center hover:bg-surface-container hover:text-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+        </button>
+        <button type="button" aria-label="Student profile: Alex" class="w-[44px] h-[44px] -mr-2 rounded-full flex items-center justify-center">
+          <span class="w-8 h-8 rounded-full bg-primary text-on-primary font-headline text-label-sm flex items-center justify-center" data-design-text-token="label-sm">AX</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-x pt-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Mode Switcher for Primary Token Flows -->
+      <div role="tablist" aria-label="Token view mode" class="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container border border-border-subtle">
+        <button role="tab" aria-selected="true" data-token-tab="library" type="button" class="min-h-[44px] px-gutter-xs rounded-sm bg-surface-card text-on-surface font-headline text-label-sm border border-border-subtle">
+          <span data-design-text-token="label-sm">Library</span>
+        </button>
+        <button role="tab" aria-selected="false" data-token-tab="canteen-arrival" type="button" class="min-h-[44px] px-gutter-xs rounded-sm text-on-surface-muted font-label text-label-sm">
+          <span data-design-text-token="label-sm">Canteen Wait</span>
+        </button>
+        <button role="tab" aria-selected="false" data-token-tab="canteen-turn" type="button" class="min-h-[44px] px-gutter-xs rounded-sm text-on-surface-muted font-label text-label-sm">
+          <span data-design-text-token="label-sm">Your Turn</span>
+        </button>
+      </div>
+
+      <!-- PANEL 1: Standard Queue State (Library LIB-024) -->
+      <section id="panel-library" class="flex flex-col gap-gutter-lg">
+        <!-- Approaching-turn alert -->
+        <div role="status" class="rounded-md bg-warning-container text-on-warning-container border border-warning/20 p-gutter-md flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">notifications_active</span>
+          <div>
+            <p class="font-headline text-label-md" data-design-text-token="label-md">Your turn is approaching</p>
+            <p class="font-body text-body-sm" data-design-text-token="body-sm">3 people ahead. Head near the Library desk soon.</p>
+          </div>
+        </div>
+
+        <!-- Two-Part Ticket Card (Inherited from Concept B) -->
+        <article data-component-id="card-elevated-utility" data-component-type="card" data-component-variant="elevated" class="w-full rounded-lg bg-accent border border-primary/20 flex flex-col overflow-hidden">
+          <!-- Forest Green Ticket Stub (Top) -->
+          <div class="bg-primary text-on-primary p-gutter-lg flex flex-col gap-gutter-md border-b border-dashed border-accent/40">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs text-accent">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+                <span class="font-headline text-title-md text-on-primary" data-design-text-token="title-md">Library</span>
+              </div>
+              <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-accent text-on-accent font-label text-label-sm" role="status" data-design-text-token="label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+                Waiting
+              </span>
+            </div>
+            <div>
+              <p class="font-label text-label-sm text-accent" data-design-text-token="label-sm">Token number</p>
+              <p class="font-mono text-display-lg-mobile text-on-primary tabular-nums tracking-tight" data-design-text-token="display-lg-mobile">LIB-024</p>
+            </div>
+          </div>
+
+          <!-- Mint Ticket Detail Panel (Bottom) -->
+          <div class="bg-primary-tint p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <div class="p-gutter-md rounded-sm bg-surface-card border border-border-subtle">
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">People ahead</p>
+                <p class="font-metric text-metric-lg text-on-surface tabular-nums mt-gutter-xs" data-design-text-token="metric-lg">3</p>
+              </div>
+              <div class="p-gutter-md rounded-sm bg-surface-card border border-border-subtle">
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Estimated wait</p>
+                <p class="font-metric text-metric-lg text-on-surface tabular-nums mt-gutter-xs" data-design-text-token="metric-lg">5–8 min</p>
+              </div>
+            </div>
+
+            <div class="p-gutter-md rounded-sm bg-surface-card border border-border-subtle flex items-center justify-between">
+              <div>
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Currently serving</p>
+                <p class="font-mono text-metric-md text-primary tabular-nums" data-design-text-token="metric-md">LIB-020</p>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">Counter 1</span>
+            </div>
+
+            <button type="button" class="min-h-[44px] w-full rounded bg-error-container text-on-error-container border border-error/20 font-headline text-label-lg inline-flex items-center justify-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+              <span data-design-text-token="label-lg">Cancel token</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- PANEL 2: Canteen Arrival Check-In State (CAN-041) -->
+      <section id="panel-canteen-arrival" class="hidden flex flex-col gap-gutter-lg">
+        <article data-component-id="card-elevated-utility" data-component-type="card" data-component-variant="elevated" class="w-full rounded-lg bg-accent border border-primary/20 flex flex-col overflow-hidden">
+          <div class="bg-primary text-on-primary p-gutter-lg flex flex-col gap-gutter-md border-b border-dashed border-accent/40">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs text-accent">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">restaurant</span>
+                <span class="font-headline text-title-md text-on-primary" data-design-text-token="title-md">Canteen</span>
+              </div>
+              <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm" role="status" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">qr_code_2</span>
+                Check-in required
+              </span>
+            </div>
+            <div class="flex items-end justify-between gap-gutter-sm">
+              <div>
+                <p class="font-label text-label-sm text-accent" data-design-text-token="label-sm">Token number</p>
+                <p class="font-mono text-display-lg-mobile text-on-primary tabular-nums" data-design-text-token="display-lg-mobile">CAN-041</p>
+              </div>
+              <div class="text-right">
+                <p class="font-label text-label-sm text-accent" data-design-text-token="label-sm">Order receipt</p>
+                <p class="font-mono text-token-mono text-on-primary tabular-nums" data-design-text-token="token-mono">ORD-128</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-primary-tint p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <div class="p-gutter-md rounded-sm bg-surface-card border border-border-subtle">
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Estimated wait</p>
+                <p class="font-metric text-metric-md text-on-surface tabular-nums mt-gutter-xs" data-design-text-token="metric-md">6–9 min</p>
+              </div>
+              <div class="p-gutter-md rounded-sm bg-surface-card border border-border-subtle">
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Currently serving</p>
+                <p class="font-mono text-metric-md text-primary tabular-nums mt-gutter-xs" data-design-text-token="metric-md">CAN-037</p>
+              </div>
+            </div>
+
+            <!-- Arrival Check-in Instructions -->
+            <div class="p-gutter-md rounded-sm bg-surface-card border border-border-subtle flex flex-col gap-gutter-xs">
+              <p class="font-headline text-label-lg text-on-surface" data-design-text-token="label-lg">Arrival check-in instructions</p>
+              <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">When your turn approaches, head to the canteen and scan the printed QR at the counter using your phone camera.</p>
+              <p class="font-body text-body-sm text-primary pt-gutter-xs border-t border-border-subtle" data-design-text-token="body-sm">Checked-in students may be served before students who have not arrived. Check-ins stay fresh for 15 minutes.</p>
+            </div>
+
+            <!-- Staff-assisted fallback -->
+            <div class="p-gutter-sm rounded-sm bg-surface-container border border-border-subtle flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">support_agent</span>
+              <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Can&#39;t scan? Ask canteen counter staff to mark your arrival.</p>
+            </div>
+
+            <button type="button" class="min-h-[44px] w-full rounded bg-error-container text-on-error-container border border-error/20 font-headline text-label-lg inline-flex items-center justify-center gap-gutter-xs">
+              <span data-design-text-token="label-lg">Cancel token</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- PANEL 3: High-Visibility Canteen Collection Ticket (Your Turn) -->
+      <section id="panel-canteen-turn" class="hidden flex flex-col gap-gutter-lg">
+        <article data-component-id="card-elevated-utility" data-component-type="card" data-component-variant="elevated" class="w-full rounded-lg bg-primary border-2 border-primary flex flex-col overflow-hidden">
+          <!-- High-Visibility Forest Green Stub -->
+          <div class="bg-primary text-on-primary p-gutter-xl flex flex-col gap-gutter-md border-b-2 border-dashed border-accent/60">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-accent text-on-accent font-headline text-label-md" role="status" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                Your turn
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm" data-design-text-token="label-sm">
+                Checked in
+              </span>
+            </div>
+
+            <div class="py-gutter-sm">
+              <p class="font-label text-label-md text-accent" data-design-text-token="label-md">Canteen collection ticket</p>
+              <p class="font-mono text-display-lg text-on-primary tabular-nums tracking-tight" data-design-text-token="display-lg">CAN-041</p>
+            </div>
+          </div>
+
+          <!-- High-Contrast Mint Details for Counter Staff -->
+          <div class="bg-accent p-gutter-xl flex flex-col gap-gutter-md text-on-accent">
+            <div class="p-gutter-md rounded-md bg-surface-card border border-primary/20 flex items-center justify-between">
+              <div>
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Existing order receipt</p>
+                <p class="font-mono text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">ORD-128</p>
+              </div>
+              <span class="material-symbols-outlined text-[28px] text-primary" aria-hidden="true">receipt_long</span>
+            </div>
+
+            <div class="p-gutter-md rounded-md bg-primary-tint border border-primary/20 flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5" aria-hidden="true">countertops</span>
+              <p class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Show this ticket and your order receipt to the counter staff.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Navigation (identical to Student Home) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-card border-t border-border-subtle px-gutter-xl pt-gutter-sm pb-gutter-lg z-20">
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <a href="#home" class="min-h-[44px] rounded-md flex items-center justify-center gap-gutter-sm text-on-surface-muted hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Home</span>
+        </a>
+        <a href="#my-token" aria-current="page" class="min-h-[44px] rounded-md bg-primary-tint flex items-center justify-center gap-gutter-sm text-on-primary-tint">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">confirmation_number</span>
+          <span class="font-headline text-label-md" data-design-text-token="label-md">My Token</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('[data-token-tab]');
+      var panels = {
+        'library': document.getElementById('panel-library'),
+        'canteen-arrival': document.getElementById('panel-canteen-arrival'),
+        'canteen-turn': document.getElementById('panel-canteen-turn')
+      };
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var key = tab.getAttribute('data-token-tab');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.className = active
+              ? 'min-h-[44px] px-gutter-xs rounded-sm bg-surface-card text-on-surface font-headline text-label-sm border border-border-subtle'
+              : 'min-h-[44px] px-gutter-xs rounded-sm text-on-surface-muted font-label text-label-sm';
+          });
+          Object.keys(panels).forEach(function (k) {
+            panels[k].classList.toggle('hidden', k !== key);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

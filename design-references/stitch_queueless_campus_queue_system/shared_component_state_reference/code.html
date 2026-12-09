@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — Shared Component-State Reference</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body p-gutter-xl">
+  <div class="max-w-[1200px] mx-auto flex flex-col gap-gutter-xl">
+    <header class="pb-gutter-md border-b border-border-subtle flex items-center justify-between">
+      <div>
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Shared UI Component-State Reference</h1>
+        <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Concept B status pills, service states, token states, feedback states, and interactive controls. Never relies on colour alone.</p>
+      </div>
+      <span class="px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm">20 states</span>
+    </header>
+
+    <!-- Group 1: Service & Connection Badges -->
+    <section class="rounded-md bg-surface-card border border-border-subtle p-gutter-lg flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-headline-md text-on-surface">1. Service, Token &amp; Connection Status Indicators</h2>
+      <div class="flex flex-wrap gap-gutter-sm">
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span>Open service</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">pause_circle</span>Paused service</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-error-container text-on-error-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">lock</span>Closed service</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-error-container text-on-error-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">group_off</span>Queue full</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary text-on-primary font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">confirmation_number</span>Active token</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">schedule</span>Waiting</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-accent text-on-accent font-headline text-label-sm"><span class="material-symbols-outlined text-[12px]">campaign</span>Called</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">timer_off</span>Missed</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">check_circle</span>Checked in</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">history_toggle_off</span>Check-in expired</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-surface-container text-on-surface-muted font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">task_alt</span>Completed</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-error-container text-on-error-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">cancel</span>Cancelled</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-error-container text-on-error-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">cloud_off</span>Offline</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-xs bg-warning-container text-on-warning-container font-label text-label-sm"><span class="material-symbols-outlined text-[12px]">sync</span>Reconnecting</span>
+      </div>
+    </section>
+
+    <!-- Group 2: Loading Skeleton, Empty Queue, Error Message, Disabled Button -->
+    <section class="grid grid-cols-4 gap-gutter-md">
+      <!-- Loading skeleton -->
+      <article class="rounded-md bg-surface-card border border-border-subtle p-gutter-md flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-on-surface-muted">Loading skeleton</span>
+        <div class="h-4 w-24 rounded-xs bg-surface-container"></div>
+        <div class="h-12 w-full rounded-sm bg-surface-container"></div>
+        <div class="h-11 w-full rounded bg-surface-container"></div>
+      </article>
+
+      <!-- Empty queue -->
+      <article class="rounded-md bg-surface-card border border-border-subtle p-gutter-md flex flex-col items-center justify-center text-center gap-gutter-xs">
+        <span class="material-symbols-outlined text-[24px] text-on-surface-muted">inbox</span>
+        <p class="font-headline text-label-lg text-on-surface">Empty queue</p>
+        <p class="font-body text-body-sm text-on-surface-muted">No students currently waiting.</p>
+      </article>
+
+      <!-- Error message -->
+      <article role="alert" class="rounded-md bg-error-container text-on-error-container border border-error/20 p-gutter-md flex flex-col gap-gutter-xs">
+        <div class="flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-[18px]">error</span>
+          <span class="font-headline text-label-md">Error message</span>
+        </div>
+        <p class="font-body text-body-sm">Could not join queue. Refresh and try again.</p>
+      </article>
+
+      <!-- Disabled button -->
+      <article class="rounded-md bg-surface-card border border-border-subtle p-gutter-md flex flex-col justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm text-on-surface-muted">Disabled button</span>
+        <button type="button" disabled class="min-h-[44px] w-full rounded bg-surface-container text-on-surface-muted border border-border-subtle font-headline text-label-lg cursor-not-allowed">Join queue</button>
+      </article>
+    </section>
+
+    <!-- Group 3: Confirmation Modal & Join Queue Bottom Sheet -->
+    <section class="grid grid-cols-2 gap-gutter-lg items-start">
+      <article class="rounded-lg bg-surface-card border border-border-subtle p-gutter-xl flex flex-col gap-gutter-md">
+        <span class="font-label text-label-sm text-on-surface-muted">Confirmation modal</span>
+        <h3 class="font-headline text-headline-md text-on-surface">Cancel your active token?</h3>
+        <p class="font-body text-body-sm text-on-surface-muted">You will lose your place (#3) in the Library queue.</p>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" class="min-h-[44px] rounded bg-surface-container text-on-surface font-headline text-label-md">Keep token</button>
+          <button type="button" class="min-h-[44px] rounded bg-error-container text-on-error-container border border-error/20 font-headline text-label-md">Cancel token</button>
+        </div>
+      </article>
+
+      <article class="rounded-t-xl rounded-b-lg bg-surface-card border border-border-subtle p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="w-10 h-1 rounded-full bg-border-subtle mx-auto"></div>
+        <div class="flex items-center justify-between">
+          <span class="font-headline text-title-md text-on-surface">Join Queue bottom sheet</span>
+          <span class="px-gutter-xs py-0.5 rounded-xs bg-primary-tint text-on-primary-tint font-label text-label-sm">6–9 min</span>
+        </div>
+        <button type="button" class="min-h-[44px] w-full rounded bg-primary text-on-primary font-headline text-label-lg">Confirm &amp; join queue</button>
+      </article>
+    </section>
+  </div>
+
+
+</body></html>

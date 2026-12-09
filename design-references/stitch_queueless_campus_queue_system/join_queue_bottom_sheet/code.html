@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queueless — Join Queue Bottom Sheet</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#174A38',
+        'on-primary': '#FFFFFF',
+        'accent': '#BCE6C9',
+        'on-accent': '#174A38',
+        'primary-tint': '#E8F3EC',
+        'on-primary-tint': '#174A38',
+        'surface': '#F7F8F4',
+        'on-surface': '#18221D',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#18221D',
+        'surface-container': '#EFF2EC',
+        'on-surface-container': '#18221D',
+        'on-surface-muted': '#5A6860',
+        'border-subtle': '#E2E7E1',
+        'warning': '#AC5E05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'error': '#BA1A1A',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000A',
+      },
+      borderRadius: {
+        'xs': '6px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'page-x': '20px',
+        'section-gap': '20px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'metric': ['"Manrope"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'metric-md': ['18px', { lineHeight: '22px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'token-mono': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'sheet-enter': '240ms',
+        'sheet-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 350; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="w-[390px] bg-on-surface/40 pt-gutter-xl flex items-end justify-center">
+    <div data-component-id="drawer-bottom-sheet" data-component-type="drawer" data-component-variant="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="w-full rounded-t-xl bg-surface-card border-t border-border-subtle p-gutter-xl flex flex-col gap-gutter-lg">
+      <div class="w-10 h-1 rounded-full bg-border-subtle mx-auto" aria-hidden="true"></div>
+      <header class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-10 h-10 rounded-md bg-primary-tint text-on-primary-tint flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">restaurant</span>
+          </div>
+          <div>
+            <h2 id="sheet-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Canteen</h2>
+            <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Arrival check-in required</p>
+          </div>
+        </div>
+        <button type="button" aria-label="Close bottom sheet" class="w-[44px] h-[44px] rounded text-on-surface-muted inline-flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <div class="grid grid-cols-2 gap-gutter-md p-gutter-md rounded-md bg-surface border border-border-subtle">
+        <div>
+          <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Estimated wait</p>
+          <p class="font-metric text-metric-md text-on-surface tabular-nums" data-design-text-token="metric-md">6–9 min</p>
+        </div>
+        <div>
+          <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Currently in line</p>
+          <p class="font-metric text-metric-md text-on-surface tabular-nums" data-design-text-token="metric-md">12 waiting</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <label for="preview-reason" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Service reason (optional)</label>
+        <select id="preview-reason" class="min-h-[44px] w-full rounded bg-surface-card border border-border-subtle px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:ring-primary">
+          <option selected>General / No specific reason</option>
+          <option>Meal counter pickup</option>
+          <option>Pre-ordered counter pickup</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <label for="preview-receipt" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Existing order receipt (optional, Canteen only)</label>
+        <input id="preview-receipt" type="text" value="ORD-128" placeholder="e.g. ORD-128" class="min-h-[44px] w-full rounded bg-surface-card border border-border-subtle px-gutter-md font-mono text-token-mono text-on-surface focus:border-primary focus:ring-primary">
+        <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Add your existing counter receipt reference if provided.</span>
+      </div>
+
+      <footer class="flex flex-col gap-gutter-sm">
+        <button type="button" class="min-h-[44px] w-full rounded bg-primary text-on-primary font-headline text-label-lg inline-flex items-center justify-center">
+          <span data-design-text-token="label-lg">Confirm &amp; join queue</span>
+        </button>
+        <button type="button" class="min-h-[44px] w-full rounded bg-transparent text-on-surface-muted font-headline text-label-lg inline-flex items-center justify-center hover:bg-surface-container">
+          <span data-design-text-token="label-lg">Cancel</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+
+</body></html>
